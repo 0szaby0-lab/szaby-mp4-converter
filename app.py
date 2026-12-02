@@ -947,6 +947,59 @@ def api_suno_lyrics() -> dict[str, Any] | HTTPResponse:
     }
 
 
+@app.post("/api/subtitles/timeline")
+def api_subtitles_timeline() -> dict[str, Any]:
+    payload = request.json if isinstance(request.json, dict) else {}
+    song_id = str(payload.get("song_id") or "").strip()
+    lyrics_text = str(payload.get("lyrics_text") or "").strip()
+    jwt = str(payload.get("jwt") or os.environ.get("SUNO_JWT") or "").strip() or None
+    try:
+        offset_s = max(-30.0, min(30.0, float(payload.get("subtitle_offset") or 0.0)))
+    except (ValueError, TypeError):
+        offset_s = 0.0
+    try:
+        total_duration = max(1.0, float(payload.get("total_duration") or 180.0))
+    except (ValueError, TypeError):
+        total_duration = 180.0
+
+    subtitle_lines = []
+    has_explicit_ts = bool(
+        re.search(r"\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]", lyrics_text)
+        or "-->" in lyrics_text
+    )
+    if lyrics_text and has_explicit_ts:
+        subtitle_lines = parse_lyrics_input(
+            lyrics_text, total_duration=total_duration, offset_s=offset_s
+        )
+    else:
+        if song_id and UUID_RE.fullmatch(song_id):
+            aligned = load_aligned_lyrics(song_id, jwt=jwt)
+            if aligned:
+                subtitle_lines = shift_lines(group_aligned_words(aligned), offset_s)
+        if not subtitle_lines and lyrics_text:
+            subtitle_lines = parse_lyrics_input(
+                lyrics_text, total_duration=total_duration, offset_s=offset_s
+            )
+
+    return {
+        "lines": [
+            {
+                "start_s": round(line.start_s, 3),
+                "end_s": round(line.end_s, 3),
+                "words": [
+                    {
+                        "text": w.text,
+                        "start_s": round(w.start_s, 3),
+                        "end_s": round(w.end_s, 3),
+                    }
+                    for w in line.words
+                ],
+            }
+            for line in subtitle_lines
+        ]
+    }
+
+
 @app.post("/api/suno/rights")
 def api_suno_rights() -> dict[str, Any] | HTTPResponse:
     payload = request.json if isinstance(request.json, dict) else {}

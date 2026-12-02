@@ -1892,8 +1892,8 @@
       let titleBase = customTitle || (song && song.title) || (localAudioFile && localAudioFile.name.replace(/\.[^.]+$/, "")) || "video";
       titleBase = sanitizeFilename(titleBase);
 
-      // Direct Suno MP4 fast path if requested
-      if (!localAudioFile && !localCoverFile && directMp4Check.checked && outFmt === "mp4" && aspect === "original" && song && song.video_url) {
+      // Direct Suno MP4 fast path if requested (only when subtitles are off)
+      if (!localAudioFile && !localCoverFile && directMp4Check.checked && !enableSubtitlesCheck.checked && outFmt === "mp4" && aspect === "original" && song && song.video_url) {
         try {
           setProgress(25, "Közvetlen Suno MP4 letöltése proxyn át...");
           const mp4Bytes = await fetchCdnViaProxy(song.video_url, (r) => setProgress(25 + r * 70, "MP4 letöltése..."));
@@ -1947,37 +1947,263 @@
         coverExt = "png";
       }
 
+      async function getAudioDurationSecondsBrowser(bytes, ext) {
+        try {
+          const mime = ext === "webm" ? "audio/webm" : ext === "mp3" ? "audio/mpeg" : "audio/mp4";
+          const u = URL.createObjectURL(new Blob([bytes], { type: mime }));
+          return await new Promise((resolve) => {
+            const a = new Audio();
+            a.preload = "metadata";
+            a.onloadedmetadata = () => {
+              const d = Number.isFinite(a.duration) && a.duration > 1 ? a.duration : 180;
+              URL.revokeObjectURL(u);
+              resolve(d);
+            };
+            a.onerror = () => { URL.revokeObjectURL(u); resolve(180); };
+            a.src = u;
+          });
+        } catch {
+          return 180;
+        }
+      }
+
+      function wrapCanvasLines(ctx, words, maxWidth) {
+        const rows = [];
+        let cur = [];
+        for (const w of words) {
+          const test = [...cur, w.text].join(" ");
+          if (cur.length && ctx.measureText(test).width > maxWidth) {
+            rows.push(cur);
+            cur = [w];
+          } else {
+            cur.push(w);
+          }
+        }
+        if (cur.length) rows.push(cur);
+        return rows;
+      }
+
+      let subtitleTimelineLines = [];
+      if (enableSubtitlesCheck.checked) {
+        setProgress(44, "Szinkronizált felirat előkészítése...");
+        const totalDur = await getAudioDurationSecondsBrowser(audioBytes, audioExt);
+        try {
+          const subRes = await fetch(`${apiBase()}/api/subtitles/timeline`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              song_id: song ? song.song_id : "",
+              lyrics_text: lyricsInput.value.trim(),
+              subtitle_offset: Number(subtitleOffsetInput.value || 0),
+              total_duration: totalDur,
+              jwt,
+            }),
+          });
+          const subData = await parseJsonSafe(subRes);
+          if (subRes.ok && Array.isArray(subData.lines)) {
+            subtitleTimelineLines = subData.lines;
+          }
+        } catch {
+          subtitleTimelineLines = [];
+        }
+      }
+
       const ffmpeg = await ensureFFmpegWasm();
       setProgress(50, "Konvertálás MP4 videóvá a böngészőben...");
       const inAudioName = `input_audio.${audioExt}`;
       const inCoverName = `cover.${coverExt}`;
       const outMp4Name = "output.mp4";
+      const createdWasmFiles = [inAudioName, outMp4Name];
 
       await ffmpeg.writeFile(inAudioName, audioBytes);
-      await ffmpeg.writeFile(inCoverName, coverBytes);
 
-      const exitCode = await ffmpeg.exec([
-        "-loop", "1",
-        "-framerate", "1",
-        "-i", inCoverName,
-        "-i", inAudioName,
-        ...buildWasmFilterArgs(aspect),
-        "-c:v", "libx264",
-        "-tune", "stillimage",
-        "-preset", "ultrafast",
-        "-c:a", "aac",
-        "-b:a", bitrate,
-        "-shortest",
-        "-movflags", "+faststart",
-        outMp4Name,
-      ]);
+      let exitCode = 1;
+      if (enableSubtitlesCheck.checked && subtitleTimelineLines.length) {
+        setProgress(52, "Feliratos képkockák renderelése...");
+        const coverBlob = new Blob([coverBytes]);
+        const coverUrl = URL.createObjectURL(coverBlob);
+        const coverImg = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = coverUrl;
+        });
+        URL.revokeObjectURL(coverUrl);
+
+        let W = 1080, H = 1080;
+        if (aspect === "landscape") { W = 1280; H = 720; }
+        else if (aspect === "portrait") { W = 720; H = 1280; }
+        else if (aspect === "original" && coverImg.naturalWidth && coverImg.naturalHeight) {
+          const scale = Math.min(1, 1080 / Math.max(coverImg.naturalWidth, coverImg.naturalHeight));
+          W = Math.max(320, (Math.round(coverImg.naturalWidth * scale) >> 1) << 1);
+          H = Math.max(320, (Math.round(coverImg.naturalHeight * scale) >> 1) << 1);
+        }
+
+        const baseCanvas = document.createElement("canvas");
+        baseCanvas.width = W;
+        baseCanvas.height = H;
+        const bCtx = baseCanvas.getContext("2d");
+        const imgAspect = (coverImg.naturalWidth || W) / (coverImg.naturalHeight || H);
+        const boxAspect = W / H;
+        let dw = W, dh = H, dx = 0, dy = 0;
+        if (imgAspect > boxAspect) {
+          dw = H * imgAspect;
+          dx = (W - dw) / 2;
+        } else {
+          dh = W / imgAspect;
+          dy = (H - dh) / 2;
+        }
+        bCtx.drawImage(coverImg, dx, dy, dw, dh);
+        const grad = bCtx.createLinearGradient(0, H * 0.62, 0, H);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(1, "rgba(0,0,0,0.68)");
+        bCtx.fillStyle = grad;
+        bCtx.fillRect(0, H * 0.62, W, H * 0.38);
+
+        const workCanvas = document.createElement("canvas");
+        workCanvas.width = W;
+        workCanvas.height = H;
+        const ctx = workCanvas.getContext("2d");
+
+        const subMode = getSelectedSubtitleMode();
+        const totalDur = await getAudioDurationSecondsBrowser(audioBytes, audioExt);
+        const events = [];
+        let cursor = 0.0;
+        for (const line of subtitleTimelineLines) {
+          if (line.start_s > cursor + 0.05) {
+            events.push({ dur: line.start_s - cursor, line: null, activeWord: -1 });
+          }
+          const words = Array.isArray(line.words) ? line.words : [];
+          if (subMode === "line" || !words.length) {
+            events.push({ dur: Math.max(0.15, line.end_s - Math.max(cursor, line.start_s)), line, activeWord: words.length - 1 });
+          } else {
+            for (let wi = 0; wi < words.length; wi++) {
+              const ws = Math.max(cursor, words[wi].start_s);
+              const we = wi < words.length - 1 ? Math.max(ws + 0.05, words[wi + 1].start_s) : Math.max(ws + 0.08, line.end_s);
+              events.push({ dur: we - ws, line, activeWord: wi });
+            }
+          }
+          cursor = Math.max(cursor, line.end_s);
+        }
+        if (totalDur > cursor + 0.05) {
+          events.push({ dur: totalDur - cursor, line: null, activeWord: -1 });
+        }
+        if (!events.length) {
+          events.push({ dur: totalDur, line: null, activeWord: -1 });
+        }
+
+        const fontSize = Math.max(24, Math.round(W * 0.044));
+        const lineHeight = Math.round(fontSize * 1.28);
+        const maxTextW = W * 0.86;
+        let concatText = "";
+        let blankName = null;
+
+        for (let ei = 0; ei < events.length; ei++) {
+          const ev = events[ei];
+          let fname;
+          if (!ev.line && blankName) {
+            fname = blankName;
+          } else {
+            fname = `sf_${String(ei).padStart(4, "0")}.jpg`;
+            if (!ev.line) blankName = fname;
+            ctx.clearRect(0, 0, W, H);
+            ctx.drawImage(baseCanvas, 0, 0);
+            if (ev.line) {
+              ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+              ctx.textBaseline = "middle";
+              ctx.textAlign = "left";
+              const words = Array.isArray(ev.line.words) ? ev.line.words.map((w, idx) => ({ ...w, idx })) : [];
+              const shownWords = subMode === "typewriter" ? words.slice(0, ev.activeWord + 1) : words;
+              const rows = wrapCanvasLines(ctx, shownWords, maxTextW);
+              const totalH = rows.length * lineHeight;
+              const startY = H - Math.round(H * 0.11) - totalH / 2 + lineHeight / 2;
+
+              if (rows.length) {
+                const maxRowW = Math.max(...rows.map((r) => ctx.measureText(r.map((x) => x.text).join(" ")).width));
+                const boxPadX = 22, boxPadY = 12;
+                const rx = (W - maxRowW) / 2 - boxPadX;
+                const ry = startY - lineHeight / 2 - boxPadY;
+                const rw = maxRowW + boxPadX * 2;
+                const rh = totalH + boxPadY * 2;
+                ctx.fillStyle = "rgba(8, 10, 20, 0.62)";
+                ctx.beginPath();
+                ctx.roundRect(rx, ry, rw, rh, 14);
+                ctx.fill();
+              }
+
+              rows.forEach((row, rIdx) => {
+                const fullRowStr = row.map((x) => x.text).join(" ");
+                const rowW = ctx.measureText(fullRowStr).width;
+                let x = (W - rowW) / 2;
+                const y = startY + rIdx * lineHeight;
+                for (let k = 0; k < row.length; k++) {
+                  const token = row[k].text + (k < row.length - 1 ? " " : "");
+                  const isActive = subMode === "karaoke" ? row[k].idx <= ev.activeWord : (subMode === "typewriter" && row[k].idx === ev.activeWord);
+                  ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.14));
+                  ctx.strokeStyle = "rgba(0, 0, 0, 0.92)";
+                  ctx.strokeText(token, x, y);
+                  ctx.fillStyle = isActive ? "#fde047" : "#ffffff";
+                  ctx.fillText(token, x, y);
+                  x += ctx.measureText(token).width;
+                }
+              });
+            }
+            const jBlob = await new Promise((res) => workCanvas.toBlob(res, "image/jpeg", 0.88));
+            await ffmpeg.writeFile(fname, new Uint8Array(await jBlob.arrayBuffer()));
+            createdWasmFiles.push(fname);
+          }
+          concatText += `file '${fname}'\nduration ${ev.dur.toFixed(3)}\n`;
+          if (ei % 12 === 0) {
+            setProgress(52 + (ei / events.length) * 14, `Felirat képkockák: ${ei + 1}/${events.length}`);
+          }
+        }
+        const lastFname = blankName || createdWasmFiles[createdWasmFiles.length - 1];
+        concatText += `file '${lastFname}'\n`;
+        await ffmpeg.writeFile("slides.txt", new TextEncoder().encode(concatText));
+        createdWasmFiles.push("slides.txt");
+
+        setProgress(68, "MP4 kódolása felirattal...");
+        exitCode = await ffmpeg.exec([
+          "-f", "concat",
+          "-safe", "0",
+          "-i", "slides.txt",
+          "-i", inAudioName,
+          "-c:v", "libx264",
+          "-preset", "ultrafast",
+          "-pix_fmt", "yuv420p",
+          "-vsync", "vfr",
+          "-c:a", "aac",
+          "-b:a", bitrate,
+          "-shortest",
+          "-movflags", "+faststart",
+          outMp4Name,
+        ]);
+      } else {
+        await ffmpeg.writeFile(inCoverName, coverBytes);
+        createdWasmFiles.push(inCoverName);
+        exitCode = await ffmpeg.exec([
+          "-loop", "1",
+          "-framerate", "1",
+          "-i", inCoverName,
+          "-i", inAudioName,
+          ...buildWasmFilterArgs(aspect),
+          "-c:v", "libx264",
+          "-tune", "stillimage",
+          "-preset", "ultrafast",
+          "-c:a", "aac",
+          "-b:a", bitrate,
+          "-shortest",
+          "-movflags", "+faststart",
+          outMp4Name,
+        ]);
+      }
 
       if (exitCode !== 0) {
         throw new Error(`FFmpeg.wasm konvertálási hiba (kód: ${exitCode})`);
       }
 
       const outData = await ffmpeg.readFile(outMp4Name);
-      for (const fName of [inAudioName, inCoverName, outMp4Name]) {
+      for (const fName of createdWasmFiles) {
         try { await ffmpeg.deleteFile(fName); } catch {}
       }
 
