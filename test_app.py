@@ -325,7 +325,48 @@ class BottleRoutesTests(unittest.TestCase):
 
         import api.index as vercel_entry
 
-        self.assertIs(vercel_entry.app, converter_app.app)
+        status, _, cap_body = self._wsgi_call_app(
+            vercel_entry.app,
+            "GET",
+            "/api/index.py",
+            query_string="__path=%2Fapi%2Fcapabilities",
+        )
+        self.assertTrue(status.startswith("200"))
+        self.assertTrue(json.loads(cap_body.decode("utf-8"))["suno_proxy"])
+
+    def _wsgi_call_app(
+        self,
+        wsgi_app,
+        method: str,
+        path: str,
+        body: bytes = b"",
+        content_type: str = "",
+        query_string: str = "",
+    ) -> tuple[str, dict[str, str], bytes]:
+        captured: dict[str, Any] = {}
+        environ = {
+            "REQUEST_METHOD": method,
+            "PATH_INFO": path,
+            "QUERY_STRING": query_string,
+            "SERVER_NAME": "127.0.0.1",
+            "SERVER_PORT": "8080",
+            "wsgi.version": (1, 0),
+            "wsgi.url_scheme": "http",
+            "wsgi.input": io.BytesIO(body),
+            "CONTENT_LENGTH": str(len(body)),
+        }
+        if content_type:
+            environ["CONTENT_TYPE"] = content_type
+
+        def start_response(status: str, headers: list[tuple[str, str]], exc_info=None):
+            captured["status"] = status
+            captured["headers"] = {k.lower(): v for k, v in headers}
+
+        chunks = wsgi_app(environ, start_response)
+        data = b"".join(chunks)
+        if hasattr(chunks, "close"):
+            chunks.close()
+        return captured["status"], captured["headers"], data
 
 
 if __name__ == "__main__":

@@ -1,8 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "static/**"
+    }
+  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.py" },
-    { "source": "/vendor/(.*)", "destination": "/static/vendor/$1" },
-    { "source": "/", "destination": "/static/index.html" }
+    { "source": "/(.*)", "destination": "/api/index.py?__path=/$1" }
   ]
 }
