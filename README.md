@@ -5,7 +5,7 @@ Hibrid Python (`bottle`) + WebAssembly (`ffmpeg.wasm`) alkalmazás, amely feltö
 ## Működési módok
 
 1. **Helyi futtatás (`python3 app.py`)**: A szerver natív `ffmpeg`-gel konvertál `http://127.0.0.1:8080` címen.
-2. **Vercel (`vercel.json` + `api/index.py`)**: A statikus felület mellett a Python Serverless függvények CORS-proxyként kezelik a Suno metaadat-, kulcs- és `Range`-darabolt CDN-lekéréseket (`/api/suno/*`), míg a visszafejtés (`Web Crypto API`) és az MP4-kódolás (`ffmpeg.wasm`) teljes egészében a felhasználó böngészőjében fut.
+2. **Vercel (`vercel.json` + `app.py`)**: A Vercel natívan futtatja az `app.py` WSGI alkalmazást; a szerverless végpontok CORS-proxyként kezelik a Suno metaadat-, kulcs- és `Range`-darabolt CDN-lekéréseket (`/api/suno/*`), míg a visszafejtés (`Web Crypto API`) és az MP4-kódolás (`ffmpeg.wasm`) teljes egészében a felhasználó böngészőjében fut.
 3. **GitHub Pages + Külső Proxy**: A `static/` mappa önállóan is hosztolható GitHub Pages-en — helyi hangfájlok konvertálása proxy nélkül működik, Suno linkekhez pedig a `Haladó beállítások` alatt megadható a Vercel Proxy URL.
 
 ## Végpontok
