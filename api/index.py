@@ -15,9 +15,9 @@ from app import app as bottle_app  # noqa: E402
 
 def app(environ, start_response):
     qs = environ.get("QUERY_STRING", "")
+    restored_path = None
     if qs:
         pairs = urllib.parse.parse_qsl(qs, keep_blank_values=True)
-        restored_path = None
         kept_pairs = []
         for k, v in pairs:
             if k == "__path" and restored_path is None:
@@ -25,8 +25,24 @@ def app(environ, start_response):
             else:
                 kept_pairs.append((k, v))
         if restored_path is not None:
-            environ["PATH_INFO"] = "/" + restored_path.lstrip("/")
             environ["QUERY_STRING"] = urllib.parse.urlencode(kept_pairs)
+
+    if restored_path is None:
+        raw_uri = (
+            environ.get("HTTP_X_ORIGINAL_PATH")
+            or environ.get("HTTP_X_REWRITE_URL")
+            or environ.get("RAW_URI")
+            or environ.get("REQUEST_URI")
+        )
+        if raw_uri:
+            restored_path = urllib.parse.urlsplit(raw_uri).path
+
+    if restored_path is not None:
+        norm = "/" + restored_path.lstrip("/")
+        if norm.startswith("//"):
+            norm = "/" + norm.lstrip("/")
+        environ["PATH_INFO"] = norm
+
     return bottle_app(environ, start_response)
 
 
