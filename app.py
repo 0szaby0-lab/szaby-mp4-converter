@@ -21,8 +21,6 @@ from typing import Any
 
 from bottle import Bottle, HTTPResponse, request, response, static_file
 
-from aligner import align_lyrics_with_whisper
-
 _ENV_FILE = Path(__file__).resolve().parent / ".env"
 if _ENV_FILE.is_file():
     for _line in _ENV_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -54,13 +52,21 @@ from suno_client import (
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-IS_SERVERLESS = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+IS_SERVERLESS = bool(
+    os.environ.get("VERCEL")
+    or os.environ.get("VERCEL_ENV")
+    or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+)
 OUTPUT_DIR = (
     Path(tempfile.gettempdir()) / "szaby_mp4_output"
     if IS_SERVERLESS
     else BASE_DIR / "output"
 )
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    OUTPUT_DIR = Path(tempfile.gettempdir()) / "szaby_mp4_output"
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_AUDIO = {".mp3", ".m4a", ".wav", ".ogg", ".flac", ".aac", ".webm", ".opus"}
 ALLOWED_IMAGE = {".jpg", ".jpeg", ".png", ".webp"}
@@ -716,6 +722,8 @@ def run_job(
                             group_aligned_words(aligned), subtitle_offset
                         )
                 if not subtitle_lines:
+                    from aligner import align_lyrics_with_whisper
+
                     job.stage = "Hang alapú dalszöveg szinkronizálás (Whisper)..."
                     whisper_lines = align_lyrics_with_whisper(
                         audio_path=audio_file,

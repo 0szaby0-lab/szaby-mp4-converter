@@ -13,9 +13,14 @@ from pathlib import Path
 
 from subtitles import SubtitleLine, WordTiming, classify_bracket_line
 
-DEFAULT_WHISPER_MODEL = (
-    Path.home() / ".local" / "share" / "whisper.cpp" / "models" / "ggml-base.bin"
-)
+def _safe_home() -> Path | None:
+    env_home = os.environ.get("HOME", "").strip()
+    if env_home:
+        return Path(env_home)
+    try:
+        return Path.home()
+    except RuntimeError:
+        return None
 
 
 def find_whisper_binary() -> str | None:
@@ -23,9 +28,11 @@ def find_whisper_binary() -> str | None:
     found = shutil.which("whisper-cli")
     if found:
         return found
-    candidate = Path.home() / "usr" / "bin" / "whisper-cli"
-    if candidate.is_file() and os.access(candidate, os.X_OK):
-        return str(candidate)
+    home = _safe_home()
+    if home:
+        candidate = home / "usr" / "bin" / "whisper-cli"
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
     return None
 
 
@@ -36,8 +43,11 @@ def find_whisper_model() -> Path | None:
         p = Path(env_model)
         if p.is_file():
             return p
-    if DEFAULT_WHISPER_MODEL.is_file():
-        return DEFAULT_WHISPER_MODEL
+    home = _safe_home()
+    if home:
+        default_model = home / ".local" / "share" / "whisper.cpp" / "models" / "ggml-base.bin"
+        if default_model.is_file():
+            return default_model
     return None
 
 
