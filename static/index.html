@@ -551,6 +551,189 @@
       display: block;
     }
 
+    .subtitle-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(124, 92, 255, 0.06);
+      border: 1px solid rgba(124, 92, 255, 0.25);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .toggle-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .toggle-desc {
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .switch {
+      appearance: none;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s;
+    }
+
+    .switch:checked {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+
+    .switch:checked::after {
+      transform: translateX(20px);
+    }
+
+    .subtitle-body {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .subtitle-body.visible {
+      display: flex;
+    }
+
+    textarea.input {
+      min-height: 110px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .lyrics-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lyrics-status {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #7de8ff;
+    }
+
+    .lyrics-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn-mini {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-mini.accent {
+      border-color: rgba(0, 212, 255, 0.45);
+      background: rgba(0, 212, 255, 0.14);
+      color: #9ae8ff;
+    }
+
+    .tap-sync-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(7, 9, 17, 0.75);
+      border: 1px solid rgba(0, 212, 255, 0.35);
+    }
+
+    .tap-sync-box.visible {
+      display: flex;
+    }
+
+    .tap-sync-box audio {
+      display: block;
+      width: 100%;
+      height: 36px;
+    }
+
+    .tap-line-preview {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tap-current {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #7de8ff;
+    }
+
+    .tap-next {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .tap-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-tap {
+      flex: 1;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
     .result-box {
       display: none;
       flex-direction: column;
@@ -750,6 +933,84 @@
             </div>
           </div>
 
+          <div class="subtitle-panel" id="subtitlePanel">
+            <label class="toggle-row" for="enableSubtitlesCheck">
+              <div class="toggle-copy">
+                <span class="toggle-title">Felirat bekapcsolása a videóban</span>
+                <span class="toggle-desc">A dal szövegét ráégeti az MP4 videóra (Suno szövegből vagy saját szövegből)</span>
+              </div>
+              <input type="checkbox" id="enableSubtitlesCheck" class="switch" />
+            </label>
+
+            <div class="subtitle-body" id="subtitleBody">
+              <label class="toggle-row" for="liveSingingCheck">
+                <div class="toggle-copy">
+                  <span class="toggle-title">Élő szövegírás ahogy énekel</span>
+                  <span class="toggle-desc">Külön kapcsoló: kikapcsolva sima soronkénti felirat, bekapcsolva követi az éneklést</span>
+                </div>
+                <input type="checkbox" id="liveSingingCheck" class="switch" checked />
+              </label>
+
+              <div class="grid-2" id="liveStyleRow">
+                <div class="field">
+                  <label for="liveStyleSelect">Éneklés közbeni megjelenítés</label>
+                  <select id="liveStyleSelect" class="input">
+                    <option value="typewriter" selected>Szavanként írja a szöveget ahogy énekel</option>
+                    <option value="karaoke">Karaoke színezés ahogy énekel</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="lyricsFileInput">Feliratfájl betöltése (.lrc / .srt / .txt)</label>
+                  <div class="file-btn">
+                    <span id="lyricsFileLabel">Opcionális .lrc / .srt / .txt...</span>
+                    <input type="file" id="lyricsFileInput" accept=".lrc,.srt,.txt,text/plain" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="lyrics-hd">
+                  <label for="lyricsInput">Dalszöveg / időzített LRC (üresen hagyva Sunóból automatikus)</label>
+                  <span id="lyricsStatus" class="lyrics-status"></span>
+                </div>
+                <textarea
+                  id="lyricsInput"
+                  class="input"
+                  placeholder="Suno linknél automatikusan betöltődik (vagy írd / másold be ide a szöveget, LRC vagy SRT formátumban)..."
+                ></textarea>
+              </div>
+
+              <div class="grid-2" style="align-items:end;">
+                <div class="field">
+                  <label for="subtitleOffsetInput">Időzítés eltolása (mp: negatív = előrébb hozza!)</label>
+                  <div class="url-row">
+                    <button type="button" id="nudgeEarlierBtn" class="btn-mini" title="Előrébb hozza a szöveget 0.5 mp-cel">-0.5s</button>
+                    <input type="number" id="subtitleOffsetInput" class="input" step="0.2" min="-30" max="30" value="0" />
+                    <button type="button" id="nudgeLaterBtn" class="btn-mini" title="Késlelteti a szöveget 0.5 mp-cel">+0.5s</button>
+                  </div>
+                </div>
+                <div class="lyrics-actions">
+                  <button type="button" id="cleanLyricsBtn" class="btn-mini">Címkék tisztítása</button>
+                  <button type="button" id="startTapSyncBtn" class="btn-mini accent" style="display:none">Élő Tap-Sync indítása</button>
+                </div>
+              </div>
+
+              <div id="tapSyncBox" class="tap-sync-box">
+                <audio id="tapSyncAudio" controls></audio>
+                <div class="tap-line-preview">
+                  <div id="tapCurrentLine" class="tap-current">Indítsd el a zenét, és nyomd meg a gombot, amikor ezt a sort kezdi!</div>
+                  <div id="tapNextLine" class="tap-next"></div>
+                  <div id="tapLivePreview" class="tap-next" style="color:#86efac;font-weight:600;margin-top:4px;"></div>
+                </div>
+                <div class="tap-controls">
+                  <button type="button" id="tapLineBtn" class="btn-tap">Most énekli ezt a sort! (Szóköz)</button>
+                  <button type="button" id="tapUndoBtn" class="btn-mini">Vissza</button>
+                  <button type="button" id="tapCloseBtn" class="btn-mini">Bezár</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <details class="advanced">
             <summary>Haladó beállítások (egyedi cím, proxy URL, privát token)</summary>
             <div style="display:flex; flex-direction:column; gap:12px;">
@@ -837,6 +1098,29 @@
     const videoOptionsRow = document.getElementById("videoOptionsRow");
     const aspectSelect = document.getElementById("aspectSelect");
     const bitrateSelect = document.getElementById("bitrateSelect");
+    const subtitlePanel = document.getElementById("subtitlePanel");
+    const enableSubtitlesCheck = document.getElementById("enableSubtitlesCheck");
+    const subtitleBody = document.getElementById("subtitleBody");
+    const liveSingingCheck = document.getElementById("liveSingingCheck");
+    const liveStyleRow = document.getElementById("liveStyleRow");
+    const liveStyleSelect = document.getElementById("liveStyleSelect");
+    const lyricsFileInput = document.getElementById("lyricsFileInput");
+    const lyricsFileLabel = document.getElementById("lyricsFileLabel");
+    const lyricsInput = document.getElementById("lyricsInput");
+    const lyricsStatus = document.getElementById("lyricsStatus");
+    const subtitleOffsetInput = document.getElementById("subtitleOffsetInput");
+    const nudgeEarlierBtn = document.getElementById("nudgeEarlierBtn");
+    const nudgeLaterBtn = document.getElementById("nudgeLaterBtn");
+    const cleanLyricsBtn = document.getElementById("cleanLyricsBtn");
+    const startTapSyncBtn = document.getElementById("startTapSyncBtn");
+    const tapSyncBox = document.getElementById("tapSyncBox");
+    const tapSyncAudio = document.getElementById("tapSyncAudio");
+    const tapCurrentLine = document.getElementById("tapCurrentLine");
+    const tapNextLine = document.getElementById("tapNextLine");
+    const tapLivePreview = document.getElementById("tapLivePreview");
+    const tapLineBtn = document.getElementById("tapLineBtn");
+    const tapUndoBtn = document.getElementById("tapUndoBtn");
+    const tapCloseBtn = document.getElementById("tapCloseBtn");
     const titleInput = document.getElementById("titleInput");
     const jwtInput = document.getElementById("jwtInput");
     const proxyInput = document.getElementById("proxyInput");
@@ -861,6 +1145,10 @@
     let discoveredSongs = [];
     let coverObjectUrl = null;
     let resultBlobUrl = null;
+    let tapAudioUrl = null;
+    let tapLines = [];
+    let tapStamped = [];
+    let tapIndex = 0;
     let serverFFmpegAvailable = false;
     let maxProxyChunkBytes = 2 * 1024 * 1024;
     let ffmpegInstance = null;
@@ -928,9 +1216,213 @@
     }
     detectCapabilities();
 
+    function syncSubtitleUI() {
+      const subsOn = enableSubtitlesCheck.checked && outputFormat.value !== "audio";
+      subtitleBody.classList.toggle("visible", subsOn);
+      liveStyleSelect.disabled = !liveSingingCheck.checked;
+      liveStyleRow.style.opacity = liveSingingCheck.checked ? "1" : "0.6";
+    }
+
+    function getSelectedSubtitleMode() {
+      if (!liveSingingCheck.checked) return "line";
+      return liveStyleSelect.value || "typewriter";
+    }
+
+    enableSubtitlesCheck.addEventListener("change", syncSubtitleUI);
+    liveSingingCheck.addEventListener("change", syncSubtitleUI);
+    syncSubtitleUI();
+
+    const STRUCT_KW_RE = /\b(intro|outro|verse|chorus|pre-chorus|post-chorus|bridge|hook|refrain|interlude|instrumental|break|solo|drop|build|fade|end|spoken|whisper|bevezető|bevezeto|versszak|refrén|refren|előjáték|elojatek|közjáték|kozjatek|instrumentális|instrumentalis|szóló|szolo|finálé|finale|vége|vege|beszélve|beszelve|nevetve|ének|enek|női|noi|férfi|ferfi|kórus|korus)\b/i;
+
+    function extractCleanSungLines(rawText) {
+      const lines = [];
+      for (const raw of String(rawText || "").split(/\r?\n/)) {
+        let s = raw.trim();
+        if (!s) continue;
+        // Strip leading LRC timestamps if re-syncing
+        s = s.replace(/^(\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+/, "").replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g, "").trim();
+        if (!s) continue;
+        const mdBracket = /^[*_]{1,3}\s*\[[^\]]+\]\s*[*_]{1,3}$/.test(s);
+        const brMatch = s.match(/^(?:[*_]{1,3}\s*)?\[([^\]]+)\](?:\s*[*_]{1,3})?$/);
+        if (brMatch) {
+          const inner = brMatch[1].trim();
+          if (mdBracket || STRUCT_KW_RE.test(inner) || inner.includes("–") || inner.includes("—")) {
+            continue;
+          }
+          if (inner) lines.push(inner);
+          continue;
+        }
+        lines.push(s);
+      }
+      return lines;
+    }
+
+    cleanLyricsBtn.addEventListener("click", () => {
+      const cleaned = extractCleanSungLines(lyricsInput.value);
+      if (!cleaned.length) {
+        showError("Nincs tisztítható szöveg a mezőben.");
+        return;
+      }
+      lyricsInput.value = cleaned.join("\n");
+      lyricsStatus.textContent = `${cleaned.length} énekelt sor megtartva`;
+    });
+
+    function formatLrcTs(sec) {
+      const total = Math.max(0, sec);
+      const m = Math.floor(total / 60);
+      const s = Math.floor(total % 60);
+      const cs = Math.floor((total % 1) * 100);
+      return `[${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}]`;
+    }
+
+    function updateTapPreview() {
+      if (tapIndex < tapLines.length) {
+        tapCurrentLine.textContent = `▶ ${tapLines[tapIndex]}`;
+        tapNextLine.textContent =
+          tapIndex + 1 < tapLines.length ? `Következő: ${tapLines[tapIndex + 1]}` : "Utolsó sor!";
+        tapLineBtn.disabled = false;
+      } else {
+        tapCurrentLine.textContent = "✓ Minden sor időzítve! Kész a pontos LRC.";
+        tapNextLine.textContent = "Kattints a Bezár gombra, majd a Konvertálásra!";
+        tapLineBtn.disabled = true;
+      }
+    }
+
+    function commitTapLrc() {
+      if (!tapStamped.length) return;
+      lyricsInput.value = tapStamped.join("\n");
+      lyricsStatus.textContent = `Tap-Sync kész (${tapStamped.length}/${tapLines.length} sor)`;
+    }
+
+    function handleTapLine() {
+      if (!tapSyncBox.classList.contains("visible") || tapIndex >= tapLines.length) return;
+      const t = tapSyncAudio.currentTime || 0;
+      tapStamped.push(`${formatLrcTs(t)} ${tapLines[tapIndex]}`);
+      tapIndex += 1;
+      commitTapLrc();
+      updateTapPreview();
+    }
+
+    nudgeEarlierBtn.addEventListener("click", () => {
+      const cur = parseFloat(subtitleOffsetInput.value || "0") || 0;
+      subtitleOffsetInput.value = Math.max(-30, cur - 0.5).toFixed(1);
+    });
+    nudgeLaterBtn.addEventListener("click", () => {
+      const cur = parseFloat(subtitleOffsetInput.value || "0") || 0;
+      subtitleOffsetInput.value = Math.min(30, cur + 0.5).toFixed(1);
+    });
+
+    function parseSimpleLrcForPreview(text) {
+      const items = [];
+      for (const raw of String(text || "").split(/\r?\n/)) {
+        const m = raw.trim().match(/^\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/);
+        if (!m) continue;
+        const frac = m[3] ? (m[3].length === 1 ? Number(m[3]) / 10 : m[3].length === 2 ? Number(m[3]) / 100 : Number(m[3].slice(0, 3)) / 1000) : 0;
+        const sec = Number(m[1]) * 60 + Number(m[2]) + frac;
+        const clean = m[4].replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g, "").trim();
+        if (clean) items.push({ t: sec, text: clean });
+      }
+      return items.sort((a, b) => a.t - b.t);
+    }
+
+    tapSyncAudio.addEventListener("timeupdate", () => {
+      const offset = parseFloat(subtitleOffsetInput.value || "0") || 0;
+      const now = (tapSyncAudio.currentTime || 0) - offset;
+      const items = parseSimpleLrcForPreview(lyricsInput.value);
+      let active = "";
+      for (const it of items) {
+        if (it.t <= now) active = it.text;
+        else break;
+      }
+      tapLivePreview.textContent = active ? `Élő előnézet: ${active}` : "";
+    });
+
+    tapLineBtn.addEventListener("click", handleTapLine);
+    tapUndoBtn.addEventListener("click", () => {
+      if (tapIndex > 0 && tapStamped.length) {
+        tapIndex -= 1;
+        tapStamped.pop();
+        commitTapLrc();
+        updateTapPreview();
+      }
+    });
+    tapCloseBtn.addEventListener("click", () => {
+      tapSyncAudio.pause();
+      tapSyncBox.classList.remove("visible");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code !== "Space" || !tapSyncBox.classList.contains("visible")) return;
+      const tag = (document.activeElement?.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      handleTapLine();
+    });
+
+    startTapSyncBtn.addEventListener("click", async () => {
+      clearMessages();
+      let rawText = lyricsInput.value.trim();
+      if (!rawText && discoveredSongs.length) {
+        const s = discoveredSongs.find((x) => x.song_id === selectedSongId) || discoveredSongs[0];
+        rawText = s.lyrics || s.lrc || "";
+      }
+      tapLines = extractCleanSungLines(rawText);
+      if (!tapLines.length) {
+        showError("Előbb adj meg dalszöveget vagy kérdezz le egy Suno linket!");
+        return;
+      }
+
+      startTapSyncBtn.disabled = true;
+      startTapSyncBtn.textContent = "Hang betöltése...";
+      try {
+        if (tapAudioUrl) {
+          URL.revokeObjectURL(tapAudioUrl);
+          tapAudioUrl = null;
+        }
+        if (audioInput.files[0]) {
+          tapAudioUrl = URL.createObjectURL(audioInput.files[0]);
+        } else {
+          let song = discoveredSongs.find((x) => x.song_id === selectedSongId) || discoveredSongs[0];
+          if (!song && urlInput.value.trim()) {
+            const list = await inspectSunoUrl(true);
+            song = list[0];
+          }
+          if (!song) throw new Error("Tölts fel egy hangfájlt vagy adj meg egy Suno linket!");
+          const { bytes, ext } = await downloadSunoAudioBrowser(song, jwtInput.value.trim());
+          const mime = ext === "webm" ? "audio/webm" : "audio/mp4";
+          tapAudioUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+          statusBox.classList.remove("visible");
+        }
+        tapStamped = [];
+        tapIndex = 0;
+        tapSyncAudio.src = tapAudioUrl;
+        tapSyncBox.classList.add("visible");
+        updateTapPreview();
+        tapSyncAudio.play().catch(() => {});
+      } catch (err) {
+        showError(err.message || "Nem sikerült betölteni a zenét a szinkronizálóhoz.");
+      } finally {
+        startTapSyncBtn.disabled = false;
+        startTapSyncBtn.textContent = "Élő Tap-Sync indítása";
+      }
+    });
+
+    lyricsFileInput.addEventListener("change", async () => {
+      const f = lyricsFileInput.files[0];
+      if (!f) {
+        lyricsFileLabel.textContent = "Opcionális .lrc / .srt / .txt...";
+        return;
+      }
+      lyricsFileLabel.textContent = f.name;
+      lyricsInput.value = await f.text();
+      lyricsStatus.textContent = "Betöltve fájlból";
+    });
+
     function syncFormatUI() {
       const isAudioOnly = outputFormat.value === "audio";
       videoOptionsRow.style.display = isAudioOnly ? "none" : "grid";
+      subtitlePanel.style.display = isAudioOnly ? "none" : "flex";
+      syncSubtitleUI();
       submitBtn.textContent = isAudioOnly ? "Eredeti hang mentése" : "Konvertálás MP4 videóvá";
     }
     outputFormat.addEventListener("change", syncFormatUI);
@@ -994,6 +1486,46 @@
       }
     });
 
+    function applySongLyrics(song) {
+      if (!song) return;
+      if (song.lrc) {
+        lyricsInput.value = song.lrc;
+        lyricsStatus.textContent = "Szinkronizált Suno időzítés betöltve";
+      } else if (song.lyrics) {
+        lyricsInput.value = song.lyrics;
+        lyricsStatus.textContent = "Suno szöveg betöltve (automatikus időzítés)";
+      } else {
+        lyricsStatus.textContent = "";
+      }
+    }
+
+    async function fetchLyricsForSong(song) {
+      if (!song) return;
+      if (song.lrc || song.lyrics) {
+        applySongLyrics(song);
+        return;
+      }
+      lyricsStatus.textContent = "Szöveg lekérése...";
+      try {
+        const res = await fetch(`${apiBase()}/api/suno/lyrics`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ song_id: song.song_id, jwt: jwtInput.value.trim() }),
+        });
+        const data = await parseJsonSafe(res);
+        if (res.ok) {
+          song.lrc = data.lrc || "";
+          song.lyrics = data.lyrics || "";
+          song.has_synced_lyrics = !!data.has_synced_lyrics;
+          applySongLyrics(song);
+        } else {
+          lyricsStatus.textContent = "";
+        }
+      } catch {
+        lyricsStatus.textContent = "";
+      }
+    }
+
     function renderSunoSongs(songs) {
       discoveredSongs = songs;
       sunoList.replaceChildren();
@@ -1004,6 +1536,7 @@
       }
       sunoCount.textContent = `${songs.length} dal`;
       selectedSongId = songs[0].song_id;
+      applySongLyrics(songs[0]);
 
       songs.forEach((song, index) => {
         const btn = document.createElement("button");
@@ -1049,6 +1582,7 @@
             const p = el.querySelector(".suno-pill");
             if (p) p.textContent = isSel ? "Kijelölve" : "Kiválaszt";
           });
+          fetchLyricsForSong(song);
         });
 
         sunoList.appendChild(btn);
@@ -1538,6 +2072,12 @@
       if (titleInput.value.trim()) fd.append("title", titleInput.value.trim());
       if (jwtInput.value.trim()) fd.append("jwt", jwtInput.value.trim());
       if (directMp4Check.checked) fd.append("prefer_direct_mp4", "1");
+      if (enableSubtitlesCheck.checked) {
+        fd.append("enable_subtitles", "1");
+        fd.append("subtitle_mode", getSelectedSubtitleMode());
+        fd.append("subtitle_offset", subtitleOffsetInput.value || "0");
+        if (lyricsInput.value.trim()) fd.append("lyrics_text", lyricsInput.value.trim());
+      }
 
       try {
         const res = await fetch("/api/convert", { method: "POST", body: fd });
@@ -1569,6 +2109,70 @@
       statusBox.classList.remove("visible");
       videoPreview.removeAttribute("src");
       audioPreview.removeAttribute("src");
+    });
+
+    const tabAudioBtn = document.getElementById("tabAudioBtn");
+    const tabVideoBtn = document.getElementById("tabVideoBtn");
+    const videoDownloadPanel = document.getElementById("videoDownloadPanel");
+    const videoUrlInput = document.getElementById("videoUrlInput");
+    const videoDownloadBtn = document.getElementById("videoDownloadBtn");
+
+    function switchModeTab(mode) {
+      const isVideo = mode === "video";
+      convertForm.style.display = isVideo ? "none" : "block";
+      videoDownloadPanel.style.display = isVideo ? "flex" : "none";
+      if (isVideo) {
+        tabVideoBtn.style.background = "linear-gradient(135deg,#6366f1,#8b5cf6)";
+        tabVideoBtn.style.color = "#fff";
+        tabVideoBtn.style.borderColor = "transparent";
+        tabAudioBtn.style.background = "";
+        tabAudioBtn.style.color = "";
+        tabAudioBtn.style.borderColor = "";
+      } else {
+        tabAudioBtn.style.background = "linear-gradient(135deg,#6366f1,#8b5cf6)";
+        tabAudioBtn.style.color = "#fff";
+        tabAudioBtn.style.borderColor = "transparent";
+        tabVideoBtn.style.background = "";
+        tabVideoBtn.style.color = "";
+        tabVideoBtn.style.borderColor = "";
+      }
+      errorBox.classList.remove("visible");
+    }
+
+    tabAudioBtn.addEventListener("click", () => switchModeTab("audio"));
+    tabVideoBtn.addEventListener("click", () => switchModeTab("video"));
+
+    videoDownloadBtn.addEventListener("click", async () => {
+      errorBox.classList.remove("visible");
+      const url = (videoUrlInput.value || "").trim();
+      if (!url) {
+        showError("Adj meg egy videó linket!");
+        return;
+      }
+      videoDownloadBtn.disabled = true;
+      resultBox.classList.remove("visible");
+      statusBox.classList.add("visible");
+      stageText.textContent = "Videó letöltés indítása...";
+      progressFill.style.width = "10%";
+      progressPct.textContent = "10%";
+      try {
+        const res = await fetch("/api/video/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          throw new Error(data.error || "Hiba a videó letöltés indításakor.");
+        }
+        currentJobId = data.job_id;
+        pollJob(data.job_id);
+      } catch (err) {
+        statusBox.classList.remove("visible");
+        showError(err.message || "Hiba történt.");
+      } finally {
+        videoDownloadBtn.disabled = false;
+      }
     });
   </script>
 </body>

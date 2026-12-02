@@ -21,6 +21,22 @@ from typing import Any
 
 from bottle import Bottle, HTTPResponse, request, response, static_file
 
+from aligner import align_lyrics_with_whisper
+
+_ENV_FILE = Path(__file__).resolve().parent / ".env"
+if _ENV_FILE.is_file():
+    for _line in _ENV_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+from subtitles import (
+    build_ass_subtitles,
+    group_aligned_words,
+    lines_to_lrc,
+    parse_lyrics_input,
+    shift_lines,
+)
 from suno_client import (
     DEFAULT_HEADERS,
     SunoError,
@@ -30,6 +46,7 @@ from suno_client import (
     fetch_rights,
     is_allowed_cdn_url,
     is_allowed_suno_page_url,
+    load_aligned_lyrics,
     load_clip_meta,
     media_candidates,
     proxy_cdn_fetch,
@@ -50,6 +67,7 @@ ALLOWED_IMAGE = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_ASPECTS = {"original", "square", "landscape", "portrait"}
 ALLOWED_BITRATES = {"192k", "256k", "320k"}
 ALLOWED_OUTPUT_FORMATS = {"mp4", "audio"}
+ALLOWED_SUBTITLE_MODES = {"karaoke", "typewriter", "line"}
 JOB_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 
 ASPECT_DIMENSIONS: dict[str, tuple[int, int]] = {
@@ -145,6 +163,7 @@ def probe_audio_metadata(audio_path: Path) -> dict[str, Any]:
         "suno_id": None,
         "title": "",
         "artist": "",
+        "lyrics": "",
     }
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
@@ -196,6 +215,12 @@ def probe_audio_metadata(audio_path: Path) -> dict[str, Any]:
 
     result["title"] = tags.get("title", "")
     result["artist"] = tags.get("artist") or tags.get("album_artist", "")
+    result["lyrics"] = (
+        tags.get("lyrics")
+        or tags.get("unsyncedlyrics")
+        or tags.get("lyrics-eng")
+        or ""
+    )
 
     for tag_key in ("comment", "purl", "description", "lyrics"):
         val = tags.get(tag_key, "")
@@ -213,6 +238,84 @@ def probe_audio_metadata(audio_path: Path) -> dict[str, Any]:
                     break
 
     return result
+
+
+def probe_audio_active_span(
+    audio_path: Path, duration: float | None
+) -> tuple[float | None, float | None]:
+    """Detect vocal-band onset and outro fadeout using 0.5s RMS energy windows."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return None, None
+    proc = subprocess.run(
+        [
+            ffmpeg,
+            "-v",
+            "quiet",
+            "-i",
+            str(audio_path),
+            "-af",
+            (
+                "highpass=f=280,lowpass=f=3200,aresample=16000,"
+                "asetnsamples=n=8000:p=0,astats=metadata=1:reset=1,"
+                "ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-"
+            ),
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        return None, None
+
+    samples: list[tuple[float, float]] = []
+    cur_t = 0.0
+    for line in proc.stdout.splitlines():
+        if "pts_time:" in line:
+            m = re.search(r"pts_time:([0-9.]+)", line)
+            if m:
+                cur_t = float(m.group(1))
+        elif "lavfi.astats.Overall.RMS_level=" in line:
+            raw_val = line.split("=", 1)[1].strip()
+            try:
+                db = float(raw_val)
+            except ValueError:
+                db = -90.0
+            if db != db or db < -80.0:  # NaN or -inf
+                db = -80.0
+            samples.append((cur_t, db))
+
+    audible = sorted(db for _, db in samples if db > -58.0)
+    if len(audible) < 6:
+        return None, None
+
+    med_db = audible[len(audible) // 2]
+    total_dur = duration if duration and duration > 0 else (samples[-1][0] + 0.5)
+
+    active_start: float | None = None
+    onset_thresh = med_db - 8.5
+    onset_cap = min(22.0, total_dur * 0.25)
+    for idx, (t, db) in enumerate(samples):
+        if t > onset_cap:
+            break
+        if db >= onset_thresh:
+            next_ok = idx + 1 >= len(samples) or samples[idx + 1][1] >= onset_thresh - 2.0
+            if next_ok:
+                active_start = t
+                break
+
+    active_end: float | None = None
+    outro_thresh = med_db - 8.0
+    for t, db in reversed(samples):
+        if t < total_dur * 0.65:
+            break
+        if db >= outro_thresh:
+            active_end = min(total_dur, t + 1.0)
+            break
+
+    return active_start, active_end
 
 
 def extract_embedded_cover(audio_path: Path, dest: Path) -> bool:
@@ -249,7 +352,49 @@ def generate_fallback_cover(dest: Path) -> bool:
     return proc.returncode == 0 and dest.exists()
 
 
-def build_video_filter_args(aspect: str) -> list[str]:
+def probe_cover_output_size(cover_path: Path, aspect: str) -> tuple[int, int]:
+    if aspect in ASPECT_DIMENSIONS:
+        return ASPECT_DIMENSIONS[aspect]
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe:
+        proc = subprocess.run(
+            [
+                ffprobe,
+                "-v",
+                "quiet",
+                "-print_format",
+                "json",
+                "-show_streams",
+                str(cover_path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0:
+            try:
+                for stream in json.loads(proc.stdout).get("streams", []):
+                    w = int(stream.get("width") or 0)
+                    h = int(stream.get("height") or 0)
+                    if w > 0 and h > 0:
+                        scale = min(1.0, 1920.0 / max(w, h))
+                        out_w = max(2, (int(w * scale) // 2) * 2)
+                        out_h = max(2, (int(h * scale) // 2) * 2)
+                        return out_w, out_h
+            except Exception:
+                pass
+    return (1080, 1080)
+
+
+def _ass_filter_expr(ass_path: Path) -> str:
+    escaped = str(ass_path).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
+    fonts_dir = "/system/fonts"
+    if Path(fonts_dir).is_dir():
+        return f"ass='{escaped}':fontsdir='{fonts_dir}'"
+    return f"ass='{escaped}'"
+
+
+def build_video_filter_args(aspect: str, ass_path: Path | None = None) -> list[str]:
+    ass_suffix = f",{_ass_filter_expr(ass_path)}" if ass_path else ""
     if aspect in ASPECT_DIMENSIONS:
         width, height = ASPECT_DIMENSIONS[aspect]
         filter_complex = (
@@ -257,14 +402,14 @@ def build_video_filter_args(aspect: str) -> list[str]:
             f"[bg]scale={width}:{height}:force_original_aspect_ratio=increase,"
             f"crop={width}:{height},boxblur=25:4[b];"
             f"[fg]scale={width}:{height}:force_original_aspect_ratio=decrease[f];"
-            f"[b][f]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]"
+            f"[b][f]overlay=(W-w)/2:(H-h)/2{ass_suffix},format=yuv420p[v]"
         )
         return ["-filter_complex", filter_complex, "-map", "[v]", "-map", "1:a"]
 
     # "original": keep aspect ratio, even dimensions, cap oversized images at 1920px
     vf = (
         "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,"
-        "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"
+        f"scale=trunc(iw/2)*2:trunc(ih/2)*2{ass_suffix},format=yuv420p"
     )
     return ["-vf", vf]
 
@@ -278,19 +423,28 @@ def convert_to_mp4(
     *,
     aspect: str = "original",
     bitrate: str = "192k",
+    ass_path: Path | None = None,
+    subtitle_mode: str = "karaoke",
 ) -> None:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("Az ffmpeg nincs telepítve a rendszeren.")
 
-    filter_args = build_video_filter_args(aspect)
+    if ass_path is None:
+        fps = "1"
+    elif subtitle_mode == "line":
+        fps = "4"
+    else:
+        fps = "15"
+
+    filter_args = build_video_filter_args(aspect, ass_path=ass_path)
     cmd = [
         ffmpeg,
         "-y",
         "-loop",
         "1",
         "-framerate",
-        "1",
+        fps,
         "-i",
         str(cover_path),
         "-i",
@@ -301,7 +455,7 @@ def convert_to_mp4(
         "-tune",
         "stillimage",
         "-preset",
-        "medium",
+        "fast" if ass_path else "medium",
         "-c:a",
         "aac",
         "-b:a",
@@ -365,12 +519,18 @@ def run_job(
     bitrate: str = "192k",
     output_format: str = "mp4",
     prefer_direct_mp4: bool = False,
+    enable_subtitles: bool = False,
+    subtitle_mode: str = "karaoke",
+    lyrics_text: str = "",
+    subtitle_offset: float = 0.0,
 ) -> None:
     try:
+        jwt = jwt or os.environ.get("SUNO_JWT") or None
         cleanup_old_jobs()
         suno_entry: dict[str, Any] | None = None
         suno_meta: dict[str, Any] | None = None
         song_id = ""
+        suno_lyrics = ""
 
         # Case 1: Suno source (URL or selected song_id, without local audio upload)
         if audio_file is None:
@@ -384,11 +544,13 @@ def run_job(
             resolved_title = custom_title or suno_entry["title"] or song_id
             job.title = sanitize_filename(resolved_title)
             job.artist = suno_entry.get("artist", "")
+            suno_lyrics = suno_entry.get("lyrics", "")
 
-            # Optional direct MP4 fast path (only if requested, MP4 output, original aspect, no custom cover)
+            # Optional direct MP4 fast path (only if requested, no subtitles, MP4 output, original aspect, no custom cover)
             video_url = suno_entry.get("video_url", "")
             if (
                 prefer_direct_mp4
+                and not enable_subtitles
                 and output_format == "mp4"
                 and aspect == "original"
                 and cover_file is None
@@ -475,14 +637,17 @@ def run_job(
         if not job.artist and probed["artist"]:
             job.artist = probed["artist"]
 
-        # Cover resolution chain: uploaded image -> Suno URL -> embedded audio art -> probed Suno ID -> fallback
-        if cover_file is None and (suno_url or selected_song_id):
+        # Cover & Suno metadata resolution when local audio was uploaded
+        if (cover_file is None or (enable_subtitles and not song_id)) and (suno_url or selected_song_id):
             try:
-                job.stage = "Borítókép lekérése Suno linkből..."
+                job.stage = "Suno adatok lekérése..."
                 sid, _, entry = _resolve_suno_song(suno_url, selected_song_id, jwt)
+                song_id = sid
+                if not suno_lyrics:
+                    suno_lyrics = entry.get("lyrics", "")
                 if not custom_title and job.title == "Videó" and entry.get("title"):
                     job.title = sanitize_filename(entry["title"])
-                if entry.get("image_url"):
+                if cover_file is None and entry.get("image_url"):
                     dl_cover = tmp_dir / "suno_cover.jpeg"
                     download_remote_file(entry["image_url"], dl_cover)
                     if dl_cover.exists() and dl_cover.stat().st_size > 0:
@@ -495,15 +660,20 @@ def run_job(
             if extract_embedded_cover(audio_file, emb_cover):
                 cover_file = emb_cover
 
-        if cover_file is None and probed["suno_id"]:
+        if not song_id and probed["suno_id"]:
+            song_id = str(probed["suno_id"])
+
+        if cover_file is None and song_id:
             try:
                 job.stage = "Suno borítókép letöltése..."
-                probed_id = str(probed["suno_id"])
-                meta = load_clip_meta(probed_id, jwt=jwt)
+                meta = load_clip_meta(song_id, jwt=jwt)
+                if isinstance(meta, dict) and not suno_lyrics:
+                    md = meta.get("metadata") if isinstance(meta.get("metadata"), dict) else {}
+                    suno_lyrics = str(md.get("prompt") or meta.get("prompt") or "").strip()
                 img_url = (
                     (meta.get("image_large_url") or meta.get("image_url"))
                     if isinstance(meta, dict)
-                    else f"https://cdn2.suno.ai/image_large_{probed_id}.jpeg"
+                    else f"https://cdn2.suno.ai/image_large_{song_id}.jpeg"
                 )
                 if img_url:
                     dl_cover = tmp_dir / "meta_cover.jpeg"
@@ -520,10 +690,87 @@ def run_job(
             else:
                 raise RuntimeError("Nem sikerült borítóképet előállítani.")
 
+        ass_path: Path | None = None
+        if enable_subtitles:
+            job.stage = "Szinkronizált felirat előkészítése..."
+            job.progress = max(job.progress, 22)
+            active_start_s, active_end_s = probe_audio_active_span(audio_file, duration)
+            subtitle_lines = []
+            has_explicit_ts = bool(
+                re.search(r"\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]", lyrics_text)
+                or "-->" in lyrics_text
+            )
+            if lyrics_text.strip() and has_explicit_ts:
+                subtitle_lines = parse_lyrics_input(
+                    lyrics_text,
+                    total_duration=duration,
+                    active_start_s=active_start_s,
+                    active_end_s=active_end_s,
+                    offset_s=subtitle_offset,
+                )
+            else:
+                if song_id and (jwt or not lyrics_text.strip()):
+                    aligned = load_aligned_lyrics(song_id, jwt=jwt)
+                    if aligned:
+                        subtitle_lines = shift_lines(
+                            group_aligned_words(aligned), subtitle_offset
+                        )
+                if not subtitle_lines:
+                    job.stage = "Hang alapú dalszöveg szinkronizálás (Whisper)..."
+                    whisper_lines = align_lyrics_with_whisper(
+                        audio_path=audio_file,
+                        lyrics_text=lyrics_text,
+                        tmp_dir=tmp_dir,
+                        total_duration=duration,
+                        active_start_s=active_start_s,
+                        active_end_s=active_end_s,
+                    )
+                    if whisper_lines:
+                        subtitle_lines = shift_lines(whisper_lines, subtitle_offset)
+                if not subtitle_lines and lyrics_text.strip():
+                    subtitle_lines = parse_lyrics_input(
+                        lyrics_text,
+                        total_duration=duration,
+                        active_start_s=active_start_s,
+                        active_end_s=active_end_s,
+                        offset_s=subtitle_offset,
+                    )
+            if not subtitle_lines and suno_lyrics:
+                subtitle_lines = parse_lyrics_input(
+                    suno_lyrics,
+                    total_duration=duration,
+                    active_start_s=active_start_s,
+                    active_end_s=active_end_s,
+                    offset_s=subtitle_offset,
+                )
+            if not subtitle_lines and probed.get("lyrics"):
+                subtitle_lines = parse_lyrics_input(
+                    str(probed["lyrics"]),
+                    total_duration=duration,
+                    active_start_s=active_start_s,
+                    active_end_s=active_end_s,
+                    offset_s=subtitle_offset,
+                )
+
+            if subtitle_lines:
+                out_w, out_h = probe_cover_output_size(cover_file, aspect)
+                ass_content = build_ass_subtitles(
+                    subtitle_lines,
+                    mode=subtitle_mode,
+                    width=out_w,
+                    height=out_h,
+                )
+                ass_path = tmp_dir / "subs.ass"
+                ass_path.write_text(ass_content, encoding="utf-8")
+
         out_mp4 = OUTPUT_DIR / f"{job.id}.mp4"
         job.filename = f"{sanitize_filename(job.title)}.mp4"
         job.mimetype = "video/mp4"
-        job.stage = "Konvertálás MP4 videóvá..."
+        job.stage = (
+            "Konvertálás MP4 videóvá felirattal..."
+            if ass_path
+            else "Konvertálás MP4 videóvá..."
+        )
         job.progress = 25
         convert_to_mp4(
             job,
@@ -533,6 +780,8 @@ def run_job(
             duration,
             aspect=aspect,
             bitrate=bitrate,
+            ass_path=ass_path,
+            subtitle_mode=subtitle_mode,
         )
 
         job.output_path = out_mp4
@@ -600,7 +849,7 @@ def api_capabilities() -> dict[str, Any]:
 def api_suno_inspect() -> dict[str, Any] | HTTPResponse:
     payload = request.json if isinstance(request.json, dict) else {}
     suno_url = str(payload.get("url") or request.forms.get("url") or "").strip()
-    jwt = str(payload.get("jwt") or request.forms.get("jwt") or "").strip() or None
+    jwt = str(payload.get("jwt") or request.forms.get("jwt") or os.environ.get("SUNO_JWT") or "").strip() or None
 
     if not suno_url:
         response.status = 400
@@ -616,7 +865,7 @@ def api_suno_inspect() -> dict[str, Any] | HTTPResponse:
         return {"error": f"Suno lekérdezési hiba: {exc}"}
 
     public_songs = []
-    for s in songs:
+    for idx, s in enumerate(songs):
         cands = [
             {
                 "url": c["url"],
@@ -627,6 +876,16 @@ def api_suno_inspect() -> dict[str, Any] | HTTPResponse:
             if is_allowed_cdn_url(c["url"])
         ]
         video_url = s["video_url"] if is_allowed_cdn_url(s["video_url"]) else ""
+        lrc_text = ""
+        has_synced_lyrics = False
+        if idx == 0:
+            aligned = load_aligned_lyrics(s["song_id"], jwt=jwt)
+            if aligned:
+                grouped = group_aligned_words(aligned)
+                if grouped:
+                    lrc_text = lines_to_lrc(grouped)
+                    has_synced_lyrics = True
+
         public_songs.append(
             {
                 "song_id": s["song_id"],
@@ -635,6 +894,9 @@ def api_suno_inspect() -> dict[str, Any] | HTTPResponse:
                 "duration": s["duration"],
                 "duration_label": s["duration_label"],
                 "tags": s["tags"],
+                "lyrics": s.get("lyrics", ""),
+                "lrc": lrc_text,
+                "has_synced_lyrics": has_synced_lyrics,
                 "image_url": s["image_url"] if is_allowed_cdn_url(s["image_url"]) else "",
                 "video_url": video_url,
                 "media_urls": cands,
@@ -643,6 +905,38 @@ def api_suno_inspect() -> dict[str, Any] | HTTPResponse:
             }
         )
     return {"songs": public_songs}
+
+
+@app.post("/api/suno/lyrics")
+def api_suno_lyrics() -> dict[str, Any] | HTTPResponse:
+    payload = request.json if isinstance(request.json, dict) else {}
+    song_id = str(payload.get("song_id") or request.forms.get("song_id") or "").strip()
+    jwt = str(payload.get("jwt") or request.forms.get("jwt") or os.environ.get("SUNO_JWT") or "").strip() or None
+    if not UUID_RE.fullmatch(song_id):
+        response.status = 400
+        return {"error": "Érvénytelen Suno dal azonosító."}
+
+    lrc_text = ""
+    has_synced = False
+    aligned = load_aligned_lyrics(song_id, jwt=jwt)
+    if aligned:
+        grouped = group_aligned_words(aligned)
+        if grouped:
+            lrc_text = lines_to_lrc(grouped)
+            has_synced = True
+
+    plain_lyrics = ""
+    meta = load_clip_meta(song_id, jwt=jwt)
+    if isinstance(meta, dict):
+        md = meta.get("metadata") if isinstance(meta.get("metadata"), dict) else {}
+        plain_lyrics = str(md.get("prompt") or meta.get("prompt") or "").strip()
+
+    return {
+        "song_id": song_id,
+        "lyrics": plain_lyrics,
+        "lrc": lrc_text,
+        "has_synced_lyrics": has_synced,
+    }
 
 
 @app.post("/api/suno/rights")
@@ -717,6 +1011,13 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
     bitrate = (request.forms.get("bitrate") or "192k").strip().lower()
     output_format = (request.forms.get("output_format") or "mp4").strip().lower()
     prefer_direct_mp4 = (request.forms.get("prefer_direct_mp4") or "").strip() in ("1", "true", "on")
+    enable_subtitles = (request.forms.get("enable_subtitles") or "").strip() in ("1", "true", "on")
+    subtitle_mode = (request.forms.get("subtitle_mode") or "karaoke").strip().lower()
+    lyrics_text = (request.forms.get("lyrics_text") or "").strip()
+    try:
+        subtitle_offset = max(-30.0, min(30.0, float(request.forms.get("subtitle_offset") or "0")))
+    except ValueError:
+        subtitle_offset = 0.0
 
     if aspect not in ALLOWED_ASPECTS:
         aspect = "original"
@@ -724,6 +1025,8 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
         bitrate = "192k"
     if output_format not in ALLOWED_OUTPUT_FORMATS:
         output_format = "mp4"
+    if subtitle_mode not in ALLOWED_SUBTITLE_MODES:
+        subtitle_mode = "karaoke"
 
     audio_upload = request.files.get("audio")
     image_upload = request.files.get("image")
@@ -792,11 +1095,132 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
             "bitrate": bitrate,
             "output_format": output_format,
             "prefer_direct_mp4": prefer_direct_mp4,
+            "enable_subtitles": enable_subtitles,
+            "subtitle_mode": subtitle_mode,
+            "lyrics_text": lyrics_text,
+            "subtitle_offset": subtitle_offset,
         },
         daemon=True,
     )
     t.start()
 
+    return {"job_id": job_id}
+
+
+def run_video_download_job(job: Job, url: str) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(prefix=f"szaby_vid_{job.id}_"))
+    try:
+        if "suno.com" in url.lower() or "suno.ai" in url.lower():
+            job.stage = "Suno videó keresése..."
+            job.progress = 20
+            songs = inspect_suno_url(url)
+            if songs:
+                song = songs[0]
+                video_candidates = []
+                if getattr(song, "video_url", ""):
+                    video_candidates.append(song.video_url)
+                if getattr(song, "id", ""):
+                    video_candidates.extend([
+                        f"https://cdn1.suno.ai/{song.id}.mp4",
+                        f"https://cdn2.suno.ai/{song.id}.mp4",
+                    ])
+                for v_url in video_candidates:
+                    try:
+                        job.stage = "Suno MP4 videó letöltése..."
+                        job.progress = 55
+                        req = urllib.request.Request(
+                            v_url,
+                            headers={"User-Agent": "Mozilla/5.0"},
+                        )
+                        with urllib.request.urlopen(req, timeout=60) as resp:
+                            if resp.status == 200:
+                                safe_name = (
+                                    re.sub(
+                                        r"[^a-zA-Z0-9._-]+",
+                                        "_",
+                                        getattr(song, "title", "") or song.id,
+                                    ).strip("_")
+                                    or f"suno_{job.id}"
+                                )
+                                final_path = OUTPUT_DIR / f"{job.id}_{safe_name}.mp4"
+                                with open(final_path, "wb") as f:
+                                    shutil.copyfileobj(resp, f)
+                                if final_path.stat().st_size > 1024:
+                                    job.output_path = final_path
+                                    job.filename = f"{safe_name}.mp4"
+                                    job.title = getattr(song, "title", "") or song.id
+                                    job.output_format = "mp4"
+                                    job.size_bytes = final_path.stat().st_size
+                                    job.progress = 100
+                                    job.stage = "Kész!"
+                                    job.status = "done"
+                                    return
+                    except Exception:
+                        continue
+
+        job.stage = "Videó információk lekérése (yt-dlp)..."
+        job.progress = 15
+        out_tmpl = str(tmp_dir / "%(title).80s.%(ext)s")
+        cmd = [
+            "yt-dlp",
+            "--no-playlist",
+            "-f",
+            "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b",
+            "--merge-output-format",
+            "mp4",
+            "-o",
+            out_tmpl,
+            url,
+        ]
+        job.stage = "Videó letöltése..."
+        job.progress = 40
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=300)
+        if proc.returncode != 0:
+            err_msg = (proc.stderr or proc.stdout or "Ismeretlen yt-dlp hiba").strip().splitlines()[-1]
+            raise RuntimeError(f"Videó letöltési hiba: {err_msg}")
+
+        mp4_files = sorted(tmp_dir.glob("*.mp4"), key=lambda p: p.stat().st_size, reverse=True)
+        if not mp4_files:
+            any_files = [p for p in tmp_dir.iterdir() if p.is_file()]
+            if not any_files:
+                raise RuntimeError("Nem található letöltött videófájl.")
+            downloaded = any_files[0]
+        else:
+            downloaded = mp4_files[0]
+
+        safe_name = re.sub(r"[^a-zA-Z0-9._-]+", "_", downloaded.stem).strip("_") or f"video_{job.id}"
+        final_path = OUTPUT_DIR / f"{job.id}_{safe_name}{downloaded.suffix}"
+        shutil.move(str(downloaded), str(final_path))
+        job.output_path = final_path
+        job.filename = f"{safe_name}{downloaded.suffix}"
+        job.title = downloaded.stem
+        job.output_format = downloaded.suffix.lstrip(".").lower() or "mp4"
+        job.size_bytes = final_path.stat().st_size
+        job.progress = 100
+        job.stage = "Kész!"
+        job.status = "done"
+    except Exception as exc:
+        job.status = "error"
+        job.error = str(exc)
+        job.stage = "Hiba történt"
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+@app.post("/api/video/download")
+def api_video_download() -> dict[str, Any] | HTTPResponse:
+    data = request.json if request.json else {}
+    url = str(data.get("url") or request.forms.get("url") or "").strip()
+    if not url or not re.match(r"^https?://", url, re.IGNORECASE):
+        response.status = 400
+        return {"error": "Adj meg egy érvényes http:// vagy https:// videó linket!"}
+
+    job_id = uuid.uuid4().hex[:12]
+    job = Job(id=job_id, status="running", stage="Indítás...", progress=5)
+    with JOBS_LOCK:
+        JOBS[job_id] = job
+    t = threading.Thread(target=run_video_download_job, args=(job, url), daemon=True)
+    t.start()
     return {"job_id": job_id}
 
 

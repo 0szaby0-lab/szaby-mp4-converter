@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 import app as converter_app
+import subtitles
 import suno_client
 
 
@@ -322,6 +323,223 @@ class BottleRoutesTests(unittest.TestCase):
 
         status, _, _ = self._wsgi_call("GET", "/api/status/abcdef012345")
         self.assertTrue(status.startswith("404"))
+
+        status, _, _ = self._wsgi_call(
+            "POST",
+            "/api/suno/lyrics",
+            json.dumps({"song_id": "invalid-id"}).encode("utf-8"),
+            "application/json",
+        )
+        self.assertTrue(status.startswith("400"))
+
+        with (
+            mock.patch.object(
+                converter_app,
+                "load_aligned_lyrics",
+                return_value=[
+                    {"word": "Száll", "start_s": 0.2, "end_s": 0.6},
+                    {"word": "a", "start_s": 0.6, "end_s": 0.8},
+                    {"word": "dal", "start_s": 0.8, "end_s": 1.3},
+                ],
+            ),
+            mock.patch.object(
+                converter_app,
+                "load_clip_meta",
+                return_value={"metadata": {"prompt": "Száll a dal"}},
+            ),
+        ):
+            status, _, lyr_body = self._wsgi_call(
+                "POST",
+                "/api/suno/lyrics",
+                json.dumps({"song_id": "11111111-2222-3333-4444-555555555555"}).encode("utf-8"),
+                "application/json",
+            )
+            self.assertTrue(status.startswith("200"))
+            lyr_json = json.loads(lyr_body.decode("utf-8"))
+            self.assertTrue(lyr_json["has_synced_lyrics"])
+            self.assertIn("<00:00.20>Száll", lyr_json["lrc"])
+
+
+class SubtitlesTests(unittest.TestCase):
+    def test_aligned_words_grouping_and_lrc_roundtrip(self) -> None:
+        raw = [
+            {"word": "[Verse 1]\n", "start_s": 0.1, "end_s": 0.2},
+            {"word": "Hard", "start_s": 0.8, "end_s": 1.2},
+            {"word": "-luck", "start_s": 1.2, "end_s": 1.5},
+            {"word": "town\n", "start_s": 1.5, "end_s": 2.0},
+            {"word": "Singing", "start_s": 3.5, "end_s": 4.0},
+            {"word": "loud", "start_s": 4.0, "end_s": 4.5},
+        ]
+        grouped = subtitles.group_aligned_words(raw)
+        self.assertEqual(len(grouped), 2)
+        self.assertEqual(grouped[0].plain_text, "Hard-luck town")
+        self.assertEqual(grouped[1].plain_text, "Singing loud")
+
+        lrc = subtitles.lines_to_lrc(grouped)
+        reparsed = subtitles.parse_lyrics_input(lrc, total_duration=10.0)
+        self.assertEqual(len(reparsed), 2)
+        self.assertEqual(reparsed[0].words[0].text, "Hard-luck")
+
+    def test_srt_and_plain_lyrics_parsing(self) -> None:
+        srt = "1\n00:00:01,000 --> 00:00:03,000\nElső sor\n\n2\n00:00:03,500 --> 00:00:05,500\nMásodik sor\n"
+        parsed_srt = subtitles.parse_lyrics_input(srt)
+        self.assertEqual(len(parsed_srt), 2)
+        self.assertAlmostEqual(parsed_srt[0].start_s, 1.0, places=2)
+
+        plain = (
+            "**[Bevezető – beszélve, kacéran]**\n"
+            "Jaj, anyám, mit csináljak?\n\n"
+            "**[Instrumentális rész – erős szaxofon és hegedű]**\n"
+            "[Hajrááá! Ihaj! Csuhajja!]\n"
+            "**[Outro – nevetve, beszélve]**\n"
+            "Hajrá, muzsikusok!"
+        )
+        parsed_plain = subtitles.parse_lyrics_input(plain, total_duration=40.0, offset_s=2.0)
+        texts = [ln.plain_text for ln in parsed_plain]
+        self.assertEqual(
+            texts,
+            ["Jaj, anyám, mit csináljak?", "Hajrááá! Ihaj! Csuhajja!", "Hajrá, muzsikusok!"],
+        )
+        # Instrumental gap should create a visible pause between line 0 and line 1
+        self.assertGreater(parsed_plain[1].start_s - parsed_plain[0].end_s, 8.0)
+        self.assertGreaterEqual(parsed_plain[0].start_s, 2.0)
+        # Words in a long line should finish before the end pause instead of lagging
+        long_lrc = subtitles.parse_lyrics_input("[00:01.00] Rövid sor\n[00:07.00] Második sor", total_duration=12.0)
+        self.assertLess(long_lrc[0].words[-1].end_s, 5.5)
+
+    def test_vocal_band_active_span_detection(self) -> None:
+        tmp_dir = Path(tempfile.mkdtemp(prefix="szaby_span_"))
+        try:
+            audio_path = tmp_dir / "intro_vocal_outro.wav"
+            # 2s silence intro + 4s 600Hz vocal-band tone + 2s silence outro = 8s
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "anullsrc=r=16000:cl=mono:d=2",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=600:sample_rate=16000:duration=4",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "anullsrc=r=16000:cl=mono:d=2",
+                    "-filter_complex",
+                    "[0:a][1:a][2:a]concat=n=3:v=0:a=1[a]",
+                    "-map",
+                    "[a]",
+                    str(audio_path),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            start_s, end_s = converter_app.probe_audio_active_span(audio_path, 8.0)
+            self.assertIsNotNone(start_s)
+            self.assertIsNotNone(end_s)
+            assert start_s is not None and end_s is not None
+            self.assertGreaterEqual(start_s, 1.5)
+            self.assertLessEqual(start_s, 2.6)
+            self.assertLessEqual(end_s, 7.2)
+        finally:
+            import shutil
+
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_ffmpeg_subtitle_burn_modes(self) -> None:
+        tmp_dir = Path(tempfile.mkdtemp(prefix="szaby_sub_"))
+        try:
+            audio_path = tmp_dir / "tone.wav"
+            cover_path = tmp_dir / "cover.png"
+            subprocess.run(
+                ["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", str(audio_path)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            subprocess.run(
+                ["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=#131722:s=720x720:d=1", "-frames:v", "1", str(cover_path)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+            lines = subtitles.parse_lyrics_input(
+                "[00:00.10] <00:00.10>Árvíztűrő <00:00.50>tükörfúrógép <00:01.00>szól",
+                total_duration=2.0,
+            )
+            for mode, aspect in (("typewriter", "original"), ("karaoke", "square"), ("line", "portrait")):
+                w, h = converter_app.probe_cover_output_size(cover_path, aspect)
+                ass_path = tmp_dir / f"{mode}.ass"
+                ass_path.write_text(
+                    subtitles.build_ass_subtitles(lines, mode=mode, width=w, height=h),
+                    encoding="utf-8",
+                )
+                out_mp4 = tmp_dir / f"sub_{mode}.mp4"
+                job = converter_app.Job(id=f"sub{mode[:5]}")
+                converter_app.convert_to_mp4(
+                    job,
+                    audio_path,
+                    cover_path,
+                    out_mp4,
+                    2.0,
+                    aspect=aspect,
+                    bitrate="192k",
+                    ass_path=ass_path,
+                    subtitle_mode=mode,
+                )
+                self.assertTrue(out_mp4.exists())
+                self.assertGreater(out_mp4.stat().st_size, 2000)
+        finally:
+            import shutil
+
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+class AlignerTests(unittest.TestCase):
+    def test_parse_whisper_json_and_fuzzy_align(self) -> None:
+        from aligner import align_clean_lyrics_to_whisper, parse_whisper_json
+
+        tmp_dir = Path(tempfile.mkdtemp(prefix="szaby_align_"))
+        try:
+            json_path = tmp_dir / "sample.json"
+            json_path.write_text(
+                '{"transcription": ['
+                '{"offsets": {"from": 15200, "to": 18400}, "text": " Jaj anyam mit csinaljak"},'
+                '{"offsets": {"from": 22000, "to": 26500}, "text": " Hajra muzsikusok"}'
+                "]}",
+                encoding="utf-8",
+            )
+            segs = parse_whisper_json(json_path)
+            self.assertEqual(len(segs), 2)
+            self.assertAlmostEqual(segs[0][0], 15.2, places=2)
+
+            lyrics = (
+                "**[Bevezető – beszélve, kacéran]**\n\n"
+                "Jaj, anyám, mit csináljak?\n"
+                "Akármerre járok, utánam néznek a fiúk!\n"
+                "Hajrá, muzsikusok!\n"
+            )
+            lines = align_clean_lyrics_to_whisper(
+                lyrics_text=lyrics,
+                whisper_segments=segs,
+                total_duration=40.0,
+                active_start_s=10.0,
+                active_end_s=35.0,
+            )
+            self.assertEqual(len(lines), 3)
+            self.assertAlmostEqual(lines[0].start_s, 15.2, places=2)
+            self.assertGreater(lines[1].start_s, lines[0].end_s - 0.01)
+            self.assertLess(lines[1].end_s, lines[2].start_s + 0.01)
+            self.assertAlmostEqual(lines[2].start_s, 22.0, places=2)
+        finally:
+            import shutil
+
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

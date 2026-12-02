@@ -4,3 +4,5 @@ output/*
 !output/.gitkeep
 .vercel/
 .DS_Store
+
+.env
