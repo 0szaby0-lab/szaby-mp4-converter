@@ -13,10 +13,11 @@ Hibrid Python (`bottle`) + WebAssembly (`ffmpeg.wasm`) alkalmazás, amely feltö
 - `GET /` — Webes felület (`Készítette: Szaby` lábléccel)
 - `GET /vendor/<filepath>` — Helyi `@ffmpeg/ffmpeg` ESM worker fájlok
 - `GET /api/capabilities` — Szerveroldali FFmpeg / proxy képességek lekérdezése
-- `POST /api/suno/inspect` — Suno link elemzése, dalok listázása borítóval és forrásokkal
+- `POST /api/suno/inspect` — Suno link elemzése, dalok listázása borítóval, szöveggel és forrásokkal
+- `POST /api/suno/lyrics` — Szinkronizált Suno dalszöveg (`aligned_lyrics/v2`) és nyers szöveg lekérése
 - `POST /api/suno/rights` — Suno lejátszási kulcs proxy (`/api/mango/rights`)
 - `GET /api/suno/cdn` — Biztonságos, `Range`-támogatott Suno/CloudFront CDN proxy (redirect-tiltással)
-- `POST /api/convert` — Helyi szerveroldali konvertálás
+- `POST /api/convert` — Helyi szerveroldali konvertálás (választható képaránnyal, karaoke/élő szövegírás/klasszikus ASS felirat-égetéssel)
 - `GET /api/status/<job_id>` — Élő állapot és előrehaladás
 - `GET /preview/<job_id>` / `GET /download/<job_id>` / `DELETE /api/job/<job_id>`
 

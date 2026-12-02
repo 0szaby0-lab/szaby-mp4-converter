@@ -405,6 +405,32 @@ def load_clip_meta(song_id: str, jwt: str | None = None) -> dict[str, Any] | Non
     return None
 
 
+def load_aligned_lyrics(song_id: str, jwt: str | None = None) -> list[dict[str, Any]]:
+    """Fetch Suno word-level alignment entries [{word, start_s, end_s}, ...]."""
+    auth_headers: list[dict[str, str]] = []
+    if jwt:
+        auth_headers.append({"Authorization": f"Bearer {jwt}"})
+    auth_headers.append({})
+    for headers in auth_headers:
+        for base in META_APIS:
+            try:
+                raw, _ = _http_get(
+                    f"{base}/api/gen/{song_id}/aligned_lyrics/v2/",
+                    headers=headers,
+                    timeout=12,
+                )
+                data = json.loads(raw.decode("utf-8"))
+                if isinstance(data, dict):
+                    words = data.get("aligned_words") or data.get("alignment")
+                    if isinstance(words, list) and words:
+                        return words
+                elif isinstance(data, list) and data:
+                    return data
+            except Exception:
+                continue
+    return []
+
+
 def fetch_rights(song_id: str, jwt: str | None = None) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {jwt}"} if jwt else {}
     payload = {"content_params": {"content_id": song_id, "content_type": "clip"}}
@@ -564,6 +590,7 @@ def _normalize_song_entry(song_id: str, meta: dict[str, Any]) -> dict[str, Any]:
         or f"https://cdn2.suno.ai/image_large_{song_id}.jpeg"
     ).strip()
     video_url = str(meta.get("video_url") or "").strip()
+    lyrics = str(metadata.get("prompt") or meta.get("prompt") or "").strip()
 
     return {
         "song_id": song_id,
@@ -572,6 +599,7 @@ def _normalize_song_entry(song_id: str, meta: dict[str, Any]) -> dict[str, Any]:
         "duration": dur_float,
         "duration_label": format_duration(dur_float),
         "tags": tags,
+        "lyrics": lyrics,
         "image_url": image_url,
         "video_url": video_url,
         "has_media": bool(media_candidates(meta)),
