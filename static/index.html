@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MP4 Videó Stúdió — Szaby</title>
+  <style>
+    :root {
+      --bg: #070911;
+      --surface: rgba(18, 22, 36, 0.8);
+      --surface-2: rgba(255, 255, 255, 0.04);
+      --surface-3: rgba(255, 255, 255, 0.07);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f5fc;
+      --muted: #98a2b8;
+      --accent: #7c5cff;
+      --accent-2: #00d4ff;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 10% -10%, rgba(124, 92, 255, 0.25), transparent 60%),
+        radial-gradient(700px 450px at 95% 15%, rgba(0, 212, 255, 0.18), transparent 55%),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px 20px;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 700px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(124, 92, 255, 0.14);
+      border: 1px solid rgba(124, 92, 255, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #c8baff;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(0, 212, 255, 0.1);
+      border: 1px solid rgba(0, 212, 255, 0.28);
+      font-size: 11px;
+      font-weight: 600;
+      color: #8ce9ff;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 10px var(--accent-2);
+    }
+
+    h1 {
+      font-size: clamp(1.75rem, 5vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #c8d2ff 55%, #7de8ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.94rem;
+      line-height: 1.5;
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .dropzone {
+      position: relative;
+      border: 1.5px dashed rgba(124, 92, 255, 0.45);
+      border-radius: 16px;
+      padding: 22px 18px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(124, 92, 255, 0.06), rgba(0, 212, 255, 0.03));
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent-2);
+      background: rgba(0, 212, 255, 0.09);
+      transform: scale(1.01);
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .dz-icon {
+      width: 42px;
+      height: 42px;
+      margin: 0 auto 10px;
+      border-radius: 12px;
+      background: rgba(124, 92, 255, 0.16);
+      display: grid;
+      place-items: center;
+      color: #c8baff;
+    }
+
+    .dz-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .dz-hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .file-pill-row {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .file-pill-row.visible {
+      display: inline-flex;
+    }
+
+    .file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac;
+      font-size: 0.82rem;
+      font-weight: 600;
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mini-clear {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 580px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .card {
+        padding: 18px;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .input, select.input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    select.input option {
+      background: #121624;
+      color: #f3f5fc;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.2);
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .url-row .input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .btn-secondary {
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 212, 255, 0.35);
+      background: rgba(0, 212, 255, 0.12);
+      color: #9ae8ff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(0, 212, 255, 0.2);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .file-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.88rem;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .file-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .cover-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      object-fit: cover;
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .file-btn span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-btn input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .suno-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(124, 92, 255, 0.28);
+    }
+
+    .suno-panel.visible {
+      display: flex;
+    }
+
+    .suno-panel-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #c8baff;
+    }
+
+    .suno-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 230px;
+      overflow-y: auto;
+    }
+
+    .suno-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+    }
+
+    .suno-item:hover {
+      background: var(--surface-3);
+    }
+
+    .suno-item.selected {
+      background: rgba(124, 92, 255, 0.15);
+      border-color: rgba(124, 92, 255, 0.55);
+    }
+
+    .suno-item img {
+      width: 46px;
+      height: 46px;
+      border-radius: 9px;
+      object-fit: cover;
+      background: #171c2c;
+      flex-shrink: 0;
+    }
+
+    .suno-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .suno-item-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suno-item-meta {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suno-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(0, 212, 255, 0.12);
+      color: #7de8ff;
+      flex-shrink: 0;
+    }
+
+    details.advanced {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      padding: 10px 14px;
+    }
+
+    details.advanced summary {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    details.advanced[open] summary {
+      margin-bottom: 12px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .check-row input {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent) 0%, #5b6cff 50%, var(--accent-2) 100%);
+      box-shadow: 0 10px 30px rgba(124, 92, 255, 0.35);
+      transition: transform 0.15s, filter 0.15s, opacity 0.2s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .status-box {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+
+    .status-box.visible {
+      display: flex;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.25s ease;
+    }
+
+    .error-banner {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.13);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    .result-box {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(34, 197, 94, 0.07);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .result-box.visible {
+      display: flex;
+    }
+
+    .result-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .result-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #dcfce7;
+    }
+
+    .result-size {
+      font-size: 0.82rem;
+      color: #86efac;
+      font-weight: 600;
+    }
+
+    video {
+      width: 100%;
+      max-height: 340px;
+      border-radius: 12px;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    audio {
+      width: 100%;
+      display: none;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-download {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 18px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+      color: #052e16;
+      font-weight: 800;
+      font-size: 0.96rem;
+      text-decoration: none;
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.28);
+    }
+
+    .btn-clear {
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    footer {
+      margin-top: 28px;
+      padding: 12px 18px;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    footer strong {
+      color: var(--text);
+      background: linear-gradient(90deg, #c8baff, #7de8ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div class="badge-row">
+        <div class="badge"><span class="badge-dot"></span> Azonnali MP4 Videó Stúdió</div>
+        <div id="modeBadge" class="mode-badge">Mód ellenőrzése...</div>
+      </div>
+      <h1>Hangból &amp; Sunóból azonnal MP4</h1>
+      <p class="subtitle">
+        Tölts fel egy hangfájlt (MP3, M4A, WEBM, WAV) vagy illessz be bármilyen Suno linket. Helyi szerveren natív FFmpeg-gel, Vercelen vagy GitHub Pages-en pedig böngészős FFmpeg.wasm + Proxy segítségével készít kész MP4 videót.
+      </p>
+    </header>
+
+    <section class="card">
+      <form id="convertForm">
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="audioInput" name="audio" accept=".mp3,.m4a,.wav,.ogg,.flac,.aac,.webm,.opus,audio/*" />
+            <div class="dz-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+            </div>
+            <div class="dz-title">Kattints vagy húzd ide a zenét</div>
+            <div class="dz-hint">MP3, M4A, WEBM, OPUS, WAV, FLAC — beépített és Suno borító felismeréssel</div>
+            <div id="audioPillRow" class="file-pill-row">
+              <span id="audioName" class="file-pill"></span>
+              <button type="button" id="clearAudioBtn" class="mini-clear">Törlés</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="urlInput">Suno link (dal, megosztás vagy lista)</label>
+            <div class="url-row">
+              <input
+                type="url"
+                id="urlInput"
+                name="url"
+                class="input"
+                placeholder="https://suno.com/song/... vagy https://suno.com/s/..."
+              />
+              <button type="button" id="inspectBtn" class="btn-secondary">Lekérdezés</button>
+            </div>
+          </div>
+
+          <div id="sunoPanel" class="suno-panel">
+            <div class="suno-panel-hd">
+              <span id="sunoPanelTitle">Felismert Suno dalok</span>
+              <span id="sunoCount">0</span>
+            </div>
+            <div id="sunoList" class="suno-list"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="imageInput">Egyedi borítókép (opcionális)</label>
+              <div class="file-btn">
+                <div class="file-btn-left">
+                  <img id="coverThumb" class="cover-thumb" alt="" />
+                  <span id="imageLabel">Automatikus / Kép választása...</span>
+                </div>
+                <input type="file" id="imageInput" name="image" accept=".jpg,.jpeg,.png,.webp,image/*" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="outputFormat">Kimeneti formátum</label>
+              <select id="outputFormat" name="output_format" class="input">
+                <option value="mp4" selected>MP4 Videó (.mp4)</option>
+                <option value="audio">Csak eredeti hang (.m4a / .webm)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2" id="videoOptionsRow">
+            <div class="field">
+              <label for="aspectSelect">Videó képarány</label>
+              <select id="aspectSelect" name="aspect" class="input">
+                <option value="original" selected>Eredeti borító méret</option>
+                <option value="square">1:1 Négyzet HD (1080×1080, háttérmosással)</option>
+                <option value="landscape">16:9 YouTube (1920×1080, háttérmosással)</option>
+                <option value="portrait">9:16 TikTok / Reels (1080×1920, háttérmosással)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="bitrateSelect">Hang minőség (AAC)</label>
+              <select id="bitrateSelect" name="bitrate" class="input">
+                <option value="192k" selected>192 kbps (kiegyensúlyozott)</option>
+                <option value="256k">256 kbps (magas)</option>
+                <option value="320k">320 kbps (stúdió)</option>
+              </select>
+            </div>
+          </div>
+
+          <details class="advanced">
+            <summary>Haladó beállítások (egyedi cím, proxy URL, privát token)</summary>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="titleInput">Egyedi fájlnév / cím (opcionális)</label>
+                  <input type="text" id="titleInput" name="title" class="input" placeholder="Automatikus a dal címe alapján" />
+                </div>
+                <div class="field">
+                  <label for="jwtInput">Suno __session token (opcionális)</label>
+                  <input type="password" id="jwtInput" name="jwt" class="input" placeholder="Csak saját / privát dalokhoz" autocomplete="off" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="proxyInput">Külső Vercel Proxy URL (GitHub Pages esetén)</label>
+                <input type="url" id="proxyInput" class="input" placeholder="Üres = helyi / ugyanazon domain (/api/...)" />
+              </div>
+              <label class="check-row">
+                <input type="checkbox" id="directMp4Check" name="prefer_direct_mp4" value="1" />
+                Közvetlen Suno MP4 használata újrakódolás nélkül (ha elérhető és eredeti képarány van kiválasztva)
+              </label>
+            </div>
+          </details>
+
+          <button type="submit" id="submitBtn" class="btn-primary">
+            Konvertálás MP4 videóvá
+          </button>
+        </div>
+      </form>
+
+      <div id="errorBox" class="error-banner"></div>
+
+      <div id="statusBox" class="status-box">
+        <div class="status-row">
+          <span id="stageText">Előkészítés...</span>
+          <span id="pctText">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="resultBox" class="result-box">
+        <div class="result-meta">
+          <span id="resultTitle" class="result-title">Kész fájl</span>
+          <span id="resultSize" class="result-size">0 MB</span>
+        </div>
+        <video id="videoPreview" controls playsinline></video>
+        <audio id="audioPreview" controls></audio>
+        <div class="actions">
+          <a id="downloadLink" class="btn-download" href="#" download>
+            Letöltés
+          </a>
+          <button type="button" id="deleteBtn" class="btn-clear">Törlés</button>
+        </div>
+      </div>
+
+      <p class="note" id="footerNote">
+        Helyi szerver módban az átmeneti fájlok azonnal törlődnek (a kész fájl 5 perccel letöltés után). Böngészős módban a konvertálás teljes egészében a saját eszközödön történik.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    Készítette: <strong>Szaby</strong>
+  </footer>
+
+  <script type="module">
+    const form = document.getElementById("convertForm");
+    const modeBadge = document.getElementById("modeBadge");
+    const dropzone = document.getElementById("dropzone");
+    const audioInput = document.getElementById("audioInput");
+    const audioPillRow = document.getElementById("audioPillRow");
+    const audioName = document.getElementById("audioName");
+    const clearAudioBtn = document.getElementById("clearAudioBtn");
+    const imageInput = document.getElementById("imageInput");
+    const imageLabel = document.getElementById("imageLabel");
+    const coverThumb = document.getElementById("coverThumb");
+    const urlInput = document.getElementById("urlInput");
+    const inspectBtn = document.getElementById("inspectBtn");
+    const sunoPanel = document.getElementById("sunoPanel");
+    const sunoCount = document.getElementById("sunoCount");
+    const sunoList = document.getElementById("sunoList");
+    const outputFormat = document.getElementById("outputFormat");
+    const videoOptionsRow = document.getElementById("videoOptionsRow");
+    const aspectSelect = document.getElementById("aspectSelect");
+    const bitrateSelect = document.getElementById("bitrateSelect");
+    const titleInput = document.getElementById("titleInput");
+    const jwtInput = document.getElementById("jwtInput");
+    const proxyInput = document.getElementById("proxyInput");
+    const directMp4Check = document.getElementById("directMp4Check");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusBox = document.getElementById("statusBox");
+    const stageText = document.getElementById("stageText");
+    const pctText = document.getElementById("pctText");
+    const progressFill = document.getElementById("progressFill");
+    const errorBox = document.getElementById("errorBox");
+    const resultBox = document.getElementById("resultBox");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultSize = document.getElementById("resultSize");
+    const videoPreview = document.getElementById("videoPreview");
+    const audioPreview = document.getElementById("audioPreview");
+    const downloadLink = document.getElementById("downloadLink");
+    const deleteBtn = document.getElementById("deleteBtn");
+
+    let currentJobId = null;
+    let pollTimer = null;
+    let selectedSongId = "";
+    let discoveredSongs = [];
+    let coverObjectUrl = null;
+    let resultBlobUrl = null;
+    let serverFFmpegAvailable = false;
+    let maxProxyChunkBytes = 2 * 1024 * 1024;
+    let ffmpegInstance = null;
+
+    const savedProxy = localStorage.getItem("szaby_proxy_url") || "";
+    if (savedProxy) proxyInput.value = savedProxy;
+    proxyInput.addEventListener("change", () => {
+      localStorage.setItem("szaby_proxy_url", proxyInput.value.trim());
+      detectCapabilities();
+    });
+
+    function apiBase() {
+      const raw = proxyInput.value.trim().replace(/\/+$/, "");
+      return raw || "";
+    }
+
+    function setProgress(pct, msg) {
+      stageText.textContent = msg;
+      pctText.textContent = `${Math.round(pct)}%`;
+      progressFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+
+    function sanitizeFilename(name) {
+      const cleaned = String(name || "").replace(/[\\/*?:"<>|\r\n]+/g, "_").trim().replace(/^[. ]+|[. ]+$/g, "");
+      return cleaned || "video";
+    }
+
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { error: text || `Szerver hiba (${res.status})` };
+      }
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.add("visible");
+    }
+
+    function clearMessages() {
+      errorBox.classList.remove("visible");
+      errorBox.textContent = "";
+    }
+
+    async function detectCapabilities() {
+      try {
+        const res = await fetch(`${apiBase()}/api/capabilities`);
+        if (!res.ok) throw new Error("no api");
+        const data = await res.json();
+        serverFFmpegAvailable = !!data.server_ffmpeg;
+        if (data.max_proxy_chunk_bytes) {
+          maxProxyChunkBytes = Math.min(2 * 1024 * 1024, Number(data.max_proxy_chunk_bytes));
+        }
+        modeBadge.textContent = serverFFmpegAvailable
+          ? "Helyi FFmpeg Szerver"
+          : "Vercel Proxy + Böngésző Stúdió";
+      } catch {
+        serverFFmpegAvailable = false;
+        modeBadge.textContent = apiBase()
+          ? "Külső Proxy + Böngésző Stúdió"
+          : "Böngésző Stúdió (FFmpeg.wasm)";
+      }
+    }
+    detectCapabilities();
+
+    function syncFormatUI() {
+      const isAudioOnly = outputFormat.value === "audio";
+      videoOptionsRow.style.display = isAudioOnly ? "none" : "grid";
+      submitBtn.textContent = isAudioOnly ? "Eredeti hang mentése" : "Konvertálás MP4 videóvá";
+    }
+    outputFormat.addEventListener("change", syncFormatUI);
+    syncFormatUI();
+
+    audioInput.addEventListener("change", () => {
+      const f = audioInput.files[0];
+      if (f) {
+        audioName.textContent = f.name;
+        audioPillRow.classList.add("visible");
+      } else {
+        audioPillRow.classList.remove("visible");
+      }
+    });
+
+    clearAudioBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audioInput.value = "";
+      audioPillRow.classList.remove("visible");
+    });
+
+    imageInput.addEventListener("change", () => {
+      const f = imageInput.files[0];
+      if (coverObjectUrl) {
+        URL.revokeObjectURL(coverObjectUrl);
+        coverObjectUrl = null;
+      }
+      if (f) {
+        imageLabel.textContent = f.name;
+        imageLabel.style.color = "#f3f5fc";
+        coverObjectUrl = URL.createObjectURL(f);
+        coverThumb.src = coverObjectUrl;
+        coverThumb.style.display = "block";
+      } else {
+        imageLabel.textContent = "Automatikus / Kép választása...";
+        imageLabel.style.color = "";
+        coverThumb.style.display = "none";
+        coverThumb.removeAttribute("src");
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer?.files?.length) {
+        audioInput.files = e.dataTransfer.files;
+        audioInput.dispatchEvent(new Event("change"));
+      }
+    });
+
+    function renderSunoSongs(songs) {
+      discoveredSongs = songs;
+      sunoList.replaceChildren();
+      if (!songs.length) {
+        sunoPanel.classList.remove("visible");
+        selectedSongId = "";
+        return;
+      }
+      sunoCount.textContent = `${songs.length} dal`;
+      selectedSongId = songs[0].song_id;
+
+      songs.forEach((song, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "suno-item" + (index === 0 ? " selected" : "");
+        btn.dataset.songId = song.song_id;
+
+        const img = document.createElement("img");
+        img.alt = "";
+        if (song.image_url) img.src = song.image_url;
+
+        const info = document.createElement("div");
+        info.className = "suno-item-info";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "suno-item-title";
+        titleEl.textContent = song.title || song.song_id;
+
+        const metaParts = [];
+        if (song.artist) metaParts.push(song.artist);
+        if (song.duration_label) metaParts.push(song.duration_label);
+        if (song.tags) metaParts.push(song.tags.split(",")[0].trim());
+        const metaEl = document.createElement("div");
+        metaEl.className = "suno-item-meta";
+        metaEl.textContent = metaParts.join(" · ") || song.song_id;
+
+        info.appendChild(titleEl);
+        info.appendChild(metaEl);
+
+        const pill = document.createElement("span");
+        pill.className = "suno-pill";
+        pill.textContent = index === 0 ? "Kijelölve" : "Kiválaszt";
+
+        btn.appendChild(img);
+        btn.appendChild(info);
+        btn.appendChild(pill);
+
+        btn.addEventListener("click", () => {
+          selectedSongId = song.song_id;
+          sunoList.querySelectorAll(".suno-item").forEach((el) => {
+            const isSel = el.dataset.songId === selectedSongId;
+            el.classList.toggle("selected", isSel);
+            const p = el.querySelector(".suno-pill");
+            if (p) p.textContent = isSel ? "Kijelölve" : "Kiválaszt";
+          });
+        });
+
+        sunoList.appendChild(btn);
+      });
+
+      sunoPanel.classList.add("visible");
+    }
+
+    async function inspectSunoUrl(silent = false) {
+      const url = urlInput.value.trim();
+      if (!url) {
+        if (!silent) showError("Adj meg egy Suno linket a lekérdezéshez!");
+        return [];
+      }
+      if (!apiBase() && location.hostname.endsWith("github.io")) {
+        throw new Error("GitHub Pages alatt a Suno linkekhez adj meg egy Vercel Proxy URL-t a Haladó beállításokban (helyi hangfájl feltöltése proxy nélkül is működik).");
+      }
+      if (!silent) clearMessages();
+      inspectBtn.disabled = true;
+      inspectBtn.textContent = "Keresés...";
+      try {
+        const res = await fetch(`${apiBase()}/api/suno/inspect`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, jwt: jwtInput.value.trim() }),
+        });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          throw new Error(data.error || "Suno lekérdezési hiba.");
+        }
+        const songs = data.songs || [];
+        renderSunoSongs(songs);
+        return songs;
+      } catch (err) {
+        sunoPanel.classList.remove("visible");
+        selectedSongId = "";
+        discoveredSongs = [];
+        if (!silent) showError(err.message);
+        throw err;
+      } finally {
+        inspectBtn.disabled = false;
+        inspectBtn.textContent = "Lekérdezés";
+      }
+    }
+
+    inspectBtn.addEventListener("click", () => inspectSunoUrl(false).catch(() => {}));
+    urlInput.addEventListener("input", () => {
+      if (!urlInput.value.trim()) {
+        selectedSongId = "";
+        discoveredSongs = [];
+        sunoPanel.classList.remove("visible");
+      }
+    });
+    urlInput.addEventListener("paste", () => {
+      setTimeout(() => {
+        const v = urlInput.value.trim();
+        if (v.includes("suno.com") || v.includes("suno.ai")) {
+          inspectSunoUrl(false).catch(() => {});
+        }
+      }, 60);
+    });
+
+    // ---------- Browser-side Web Crypto & Proxy Fetcher (suno-downloader flow) ----------
+    function b64ToBytes(b64) {
+      const norm = String(b64).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+      if (!norm || norm.length % 4 === 1 || !/^[A-Za-z0-9+/]*={0,2}$/.test(norm)) {
+        throw new Error("Érvénytelen kulcsformátum.");
+      }
+      const padded = norm + "=".repeat((4 - (norm.length % 4)) % 4);
+      return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    }
+
+    function detectContainer(u8) {
+      if (u8.length > 8 && u8[4] === 102 && u8[5] === 116 && u8[6] === 121 && u8[7] === 112) return "m4a";
+      if (u8.length >= 4 && u8[0] === 26 && u8[1] === 69 && u8[2] === 223 && u8[3] === 163) return "webm";
+      if (u8.length >= 3 && ((u8[0] === 73 && u8[1] === 68 && u8[2] === 51) || (u8[0] === 255 && (u8[1] & 224) === 224))) return "mp3";
+      if (u8.length >= 12 && u8[0] === 82 && u8[1] === 73 && u8[2] === 70 && u8[3] === 70 && u8[8] === 87 && u8[9] === 65 && u8[10] === 86 && u8[11] === 69) return "wav";
+      if (u8.length >= 4 && u8[0] === 79 && u8[1] === 103 && u8[2] === 103 && u8[3] === 83) return "ogg";
+      if (u8.length >= 4 && u8[0] === 102 && u8[1] === 76 && u8[2] === 97 && u8[3] === 67) return "flac";
+      return null;
+    }
+
+    async function fetchCdnViaProxy(cdnUrl, onChunkProgress) {
+      const proxyEndpoint = `${apiBase()}/api/suno/cdn?url=${encodeURIComponent(cdnUrl)}`;
+      const res = await fetch(proxyEndpoint);
+      if (res.ok) {
+        return new Uint8Array(await res.arrayBuffer());
+      }
+      if (res.status !== 413) {
+        const err = await parseJsonSafe(res);
+        throw new Error(err.error || `CDN letöltési hiba (${res.status})`);
+      }
+
+      // Range-chunked fallback for files exceeding Vercel serverless 4.5 MB single response limit
+      const chunkSize = maxProxyChunkBytes;
+      const parts = [];
+      let offset = 0;
+      let totalSize = null;
+      while (totalSize === null || offset < totalSize) {
+        const end = offset + chunkSize - 1;
+        const r = await fetch(proxyEndpoint, {
+          headers: { Range: `bytes=${offset}-${end}` },
+        });
+        if (!r.ok && r.status !== 206) {
+          throw new Error(`CDN darabolt letöltési hiba (${r.status})`);
+        }
+        const buf = new Uint8Array(await r.arrayBuffer());
+        parts.push(buf);
+        const contentRange = r.headers.get("Content-Range");
+        if (contentRange) {
+          const m = contentRange.match(/bytes\s+\d+-\d+\/(\d+)/i);
+          if (m) totalSize = Number(m[1]);
+        }
+        offset += buf.length;
+        if (totalSize && onChunkProgress) {
+          onChunkProgress(Math.min(1, offset / totalSize));
+        }
+        if (r.status === 200 || buf.length < chunkSize || (totalSize !== null && offset >= totalSize)) {
+          break;
+        }
+      }
+      const totalLen = parts.reduce((acc, p) => acc + p.length, 0);
+      const merged = new Uint8Array(totalLen);
+      let cursor = 0;
+      for (const p of parts) {
+        merged.set(p, cursor);
+        cursor += p.length;
+      }
+      return merged;
+    }
+
+    async function tryDecryptBrowser(encBytes, rights, kekInput, songId) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(kekInput));
+      const kek = await crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["decrypt"]);
+      const aad = new TextEncoder().encode(songId);
+      const unwrap = async (b64) => {
+        const w = b64ToBytes(b64);
+        if (w.length < 28) throw new Error("wrapped value too short");
+        return new Uint8Array(
+          await crypto.subtle.decrypt({ name: "AES-GCM", iv: w.slice(0, 12), additionalData: aad }, kek, w.slice(12))
+        );
+      };
+      const keyRaw = await unwrap(rights.key);
+      const ivRaw = await unwrap(rights.iv);
+      if (![16, 24, 32].includes(keyRaw.length) || ivRaw.length !== 16) {
+        throw new Error("Érvénytelen AES kulcshossz.");
+      }
+      const ctrKey = await crypto.subtle.importKey("raw", keyRaw, { name: "AES-CTR" }, false, ["decrypt"]);
+      const plain = new Uint8Array(
+        await crypto.subtle.decrypt({ name: "AES-CTR", counter: ivRaw, length: 128 }, ctrKey, encBytes)
+      );
+      const kind = detectContainer(plain);
+      if (!kind) throw new Error("A visszafejtett konténer nem felismerhető.");
+      return { bytes: plain, ext: kind };
+    }
+
+    async function downloadSunoAudioBrowser(song, jwt) {
+      const candidates = song.media_urls || [];
+      if (!candidates.length) {
+        throw new Error("Ehhez a Suno dalhoz nem található letölthető hangforrás.");
+      }
+      let lastErr = null;
+      for (const media of candidates) {
+        setProgress(18, "Suno hang letöltése proxyn keresztül...");
+        let rawBytes;
+        try {
+          rawBytes = await fetchCdnViaProxy(media.url, (ratio) => {
+            setProgress(18 + ratio * 14, "Suno hang letöltése...");
+          });
+        } catch (err) {
+          lastErr = err;
+          continue;
+        }
+        const directKind = detectContainer(rawBytes);
+        if (directKind) {
+          return { bytes: rawBytes, ext: directKind };
+        }
+        setProgress(34, "Lejátszási kulcs lekérése...");
+        const authQueue = jwt ? ["", jwt] : [""];
+        for (const authJwt of authQueue) {
+          let rights;
+          try {
+            const r = await fetch(`${apiBase()}/api/suno/rights`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ song_id: song.song_id, jwt: authJwt }),
+            });
+            const rJson = await parseJsonSafe(r);
+            if (!r.ok) throw new Error(rJson.error || "Rights lekérési hiba");
+            rights = rJson;
+          } catch (err) {
+            lastErr = err;
+            continue;
+          }
+          const kekInputs = [...new Set([rights.glt, jwt].filter(Boolean))];
+          for (const kekInput of kekInputs) {
+            setProgress(38, "Hang visszafejtése böngészőben...");
+            try {
+              return await tryDecryptBrowser(rawBytes, rights, kekInput, song.song_id);
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+        }
+      }
+      throw lastErr || new Error("Nem sikerült letölteni a Suno hanganyagát.");
+    }
+
+    async function createFallbackCoverBytes() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 1024, 1024);
+      grad.addColorStop(0, "#131722");
+      grad.addColorStop(1, "#1e1b4b");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 1024);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      return new Uint8Array(await blob.arrayBuffer());
+    }
+
+    async function ensureFFmpegWasm() {
+      if (ffmpegInstance && ffmpegInstance.loaded) return ffmpegInstance;
+      setProgress(42, "FFmpeg.wasm motor betöltése (első alkalommal ~32 MB)...");
+      const { FFmpeg } = await import("./vendor/ffmpeg/index.js");
+      const ffmpeg = new FFmpeg();
+      ffmpeg.on("progress", ({ progress }) => {
+        if (Number.isFinite(progress) && progress >= 0 && progress <= 1) {
+          setProgress(52 + progress * 46, "Konvertálás MP4 videóvá a böngészőben...");
+        }
+      });
+      await ffmpeg.load({
+        coreURL: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.js",
+        wasmURL: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm",
+      });
+      ffmpegInstance = ffmpeg;
+      return ffmpeg;
+    }
+
+    function buildWasmFilterArgs(aspect) {
+      const dims = {
+        square: [1080, 1080],
+        landscape: [1920, 1080],
+        portrait: [1080, 1920],
+      }[aspect];
+      if (dims) {
+        const [w, h] = dims;
+        const fc =
+          `[0:v]format=yuv420p,split=2[bg][fg];` +
+          `[bg]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=25:4[b];` +
+          `[fg]scale=${w}:${h}:force_original_aspect_ratio=decrease[f];` +
+          `[b][f]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]`;
+        return ["-filter_complex", fc, "-map", "[v]", "-map", "1:a"];
+      }
+      return [
+        "-vf",
+        "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
+      ];
+    }
+
+    function showResultBlob(blob, filename, fmt) {
+      if (resultBlobUrl) URL.revokeObjectURL(resultBlobUrl);
+      resultBlobUrl = URL.createObjectURL(blob);
+      resultTitle.textContent = filename;
+      resultSize.textContent = `${(blob.size / (1024 * 1024)).toFixed(2)} MB`;
+      downloadLink.href = resultBlobUrl;
+      downloadLink.setAttribute("download", filename);
+
+      if (fmt === "audio") {
+        videoPreview.style.display = "none";
+        videoPreview.removeAttribute("src");
+        audioPreview.style.display = "block";
+        audioPreview.src = resultBlobUrl;
+        downloadLink.textContent = `Hang letöltése (${filename.split(".").pop() || "audio"})`;
+      } else {
+        audioPreview.style.display = "none";
+        audioPreview.removeAttribute("src");
+        videoPreview.style.display = "block";
+        videoPreview.src = resultBlobUrl;
+        downloadLink.textContent = "Videó letöltése (.mp4)";
+      }
+      resultBox.classList.add("visible");
+    }
+
+    async function runBrowserMode() {
+      const localAudioFile = audioInput.files[0] || null;
+      const localCoverFile = imageInput.files[0] || null;
+      const sunoUrl = urlInput.value.trim();
+      const customTitle = titleInput.value.trim();
+      const jwt = jwtInput.value.trim();
+      const outFmt = outputFormat.value;
+      const aspect = aspectSelect.value;
+      const bitrate = bitrateSelect.value;
+
+      let song = null;
+      if (!localAudioFile || (!localCoverFile && sunoUrl)) {
+        if (discoveredSongs.length) {
+          song = discoveredSongs.find((s) => s.song_id === selectedSongId) || discoveredSongs[0];
+        } else if (sunoUrl) {
+          setProgress(10, "Suno metaadatok lekérése...");
+          const list = await inspectSunoUrl(true);
+          song = list[0] || null;
+        }
+      }
+
+      let titleBase = customTitle || (song && song.title) || (localAudioFile && localAudioFile.name.replace(/\.[^.]+$/, "")) || "video";
+      titleBase = sanitizeFilename(titleBase);
+
+      // Direct Suno MP4 fast path if requested
+      if (!localAudioFile && !localCoverFile && directMp4Check.checked && outFmt === "mp4" && aspect === "original" && song && song.video_url) {
+        try {
+          setProgress(25, "Közvetlen Suno MP4 letöltése proxyn át...");
+          const mp4Bytes = await fetchCdnViaProxy(song.video_url, (r) => setProgress(25 + r * 70, "MP4 letöltése..."));
+          if (mp4Bytes.length > 1024) {
+            setProgress(100, "Kész!");
+            showResultBlob(new Blob([mp4Bytes], { type: "video/mp4" }), `${titleBase}.mp4`, "mp4");
+            return;
+          }
+        } catch {
+          // Fallback to audio + ffmpeg.wasm
+        }
+      }
+
+      let audioBytes;
+      let audioExt;
+      if (localAudioFile) {
+        setProgress(15, "Helyi hangfájl beolvasása...");
+        audioBytes = new Uint8Array(await localAudioFile.arrayBuffer());
+        audioExt = (localAudioFile.name.split(".").pop() || "mp3").toLowerCase();
+      } else if (song) {
+        const res = await downloadSunoAudioBrowser(song, jwt);
+        audioBytes = res.bytes;
+        audioExt = res.ext;
+      } else {
+        throw new Error("Válassz ki egy hangfájlt vagy adj meg egy Suno linket!");
+      }
+
+      if (outFmt === "audio") {
+        setProgress(100, "Kész! Eredeti hang előkészítve.");
+        const mime = audioExt === "webm" ? "audio/webm" : "audio/mp4";
+        showResultBlob(new Blob([audioBytes], { type: mime }), `${titleBase}.${audioExt}`, "audio");
+        return;
+      }
+
+      let coverBytes = null;
+      let coverExt = "png";
+      if (localCoverFile) {
+        coverBytes = new Uint8Array(await localCoverFile.arrayBuffer());
+        coverExt = (localCoverFile.name.split(".").pop() || "png").toLowerCase();
+      } else if (song && song.image_url) {
+        try {
+          setProgress(40, "Borítókép letöltése...");
+          coverBytes = await fetchCdnViaProxy(song.image_url);
+          coverExt = "jpg";
+        } catch {
+          coverBytes = null;
+        }
+      }
+      if (!coverBytes) {
+        coverBytes = await createFallbackCoverBytes();
+        coverExt = "png";
+      }
+
+      const ffmpeg = await ensureFFmpegWasm();
+      setProgress(50, "Konvertálás MP4 videóvá a böngészőben...");
+      const inAudioName = `input_audio.${audioExt}`;
+      const inCoverName = `cover.${coverExt}`;
+      const outMp4Name = "output.mp4";
+
+      await ffmpeg.writeFile(inAudioName, audioBytes);
+      await ffmpeg.writeFile(inCoverName, coverBytes);
+
+      const exitCode = await ffmpeg.exec([
+        "-loop", "1",
+        "-framerate", "1",
+        "-i", inCoverName,
+        "-i", inAudioName,
+        ...buildWasmFilterArgs(aspect),
+        "-c:v", "libx264",
+        "-tune", "stillimage",
+        "-preset", "ultrafast",
+        "-c:a", "aac",
+        "-b:a", bitrate,
+        "-shortest",
+        "-movflags", "+faststart",
+        outMp4Name,
+      ]);
+
+      if (exitCode !== 0) {
+        throw new Error(`FFmpeg.wasm konvertálási hiba (kód: ${exitCode})`);
+      }
+
+      const outData = await ffmpeg.readFile(outMp4Name);
+      for (const fName of [inAudioName, inCoverName, outMp4Name]) {
+        try { await ffmpeg.deleteFile(fName); } catch {}
+      }
+
+      setProgress(100, "Kész! Böngészőben elkészítve.");
+      showResultBlob(new Blob([outData], { type: "video/mp4" }), `${titleBase}.mp4`, "mp4");
+    }
+
+    // ---------- Local Server Mode ----------
+    async function pollJob(jobId) {
+      try {
+        const res = await fetch(`/api/status/${jobId}`);
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          throw new Error(data.error || "Állapot lekérdezési hiba.");
+        }
+        setProgress(data.progress || 0, data.stage || "Feldolgozás...");
+
+        if (data.status === "done") {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          submitBtn.disabled = false;
+          resultTitle.textContent = data.filename || "kesz.mp4";
+          resultSize.textContent = `${data.size_mb} MB`;
+          downloadLink.href = data.download_url;
+          downloadLink.setAttribute("download", data.filename || "video.mp4");
+
+          if (data.output_format === "audio") {
+            videoPreview.style.display = "none";
+            videoPreview.removeAttribute("src");
+            audioPreview.style.display = "block";
+            audioPreview.src = data.preview_url;
+            downloadLink.textContent = `Hang letöltése (${data.filename?.split(".").pop() || "audio"})`;
+          } else {
+            audioPreview.style.display = "none";
+            audioPreview.removeAttribute("src");
+            videoPreview.style.display = "block";
+            videoPreview.src = data.preview_url;
+            downloadLink.textContent = "Videó letöltése (.mp4)";
+          }
+          resultBox.classList.add("visible");
+        } else if (data.status === "error") {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          submitBtn.disabled = false;
+          statusBox.classList.remove("visible");
+          showError(data.error || "Ismeretlen konvertálási hiba.");
+        }
+      } catch (err) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        submitBtn.disabled = false;
+        showError(err.message);
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessages();
+      resultBox.classList.remove("visible");
+      videoPreview.removeAttribute("src");
+      audioPreview.removeAttribute("src");
+
+      if (!audioInput.files.length && !urlInput.value.trim() && !selectedSongId) {
+        showError("Válassz ki egy hangfájlt vagy adj meg egy Suno linket!");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      statusBox.classList.add("visible");
+      setProgress(5, "Előkészítés...");
+
+      if (!serverFFmpegAvailable) {
+        try {
+          await runBrowserMode();
+        } catch (err) {
+          statusBox.classList.remove("visible");
+          showError(err.message || "Hiba történt a böngészős feldolgozás közben.");
+        } finally {
+          submitBtn.disabled = false;
+        }
+        return;
+      }
+
+      const fd = new FormData();
+      if (audioInput.files[0]) fd.append("audio", audioInput.files[0]);
+      if (imageInput.files[0]) fd.append("image", imageInput.files[0]);
+      if (urlInput.value.trim()) fd.append("url", urlInput.value.trim());
+      if (selectedSongId && !audioInput.files.length) fd.append("song_id", selectedSongId);
+      fd.append("output_format", outputFormat.value);
+      fd.append("aspect", aspectSelect.value);
+      fd.append("bitrate", bitrateSelect.value);
+      if (titleInput.value.trim()) fd.append("title", titleInput.value.trim());
+      if (jwtInput.value.trim()) fd.append("jwt", jwtInput.value.trim());
+      if (directMp4Check.checked) fd.append("prefer_direct_mp4", "1");
+
+      try {
+        const res = await fetch("/api/convert", { method: "POST", body: fd });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          throw new Error(data.error || "Sikertelen indítás.");
+        }
+        currentJobId = data.job_id;
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(() => pollJob(currentJobId), 500);
+        pollJob(currentJobId);
+      } catch (err) {
+        submitBtn.disabled = false;
+        statusBox.classList.remove("visible");
+        showError(err.message);
+      }
+    });
+
+    deleteBtn.addEventListener("click", async () => {
+      if (currentJobId) {
+        await fetch(`/api/job/${currentJobId}`, { method: "DELETE" });
+        currentJobId = null;
+      }
+      if (resultBlobUrl) {
+        URL.revokeObjectURL(resultBlobUrl);
+        resultBlobUrl = null;
+      }
+      resultBox.classList.remove("visible");
+      statusBox.classList.remove("visible");
+      videoPreview.removeAttribute("src");
+      audioPreview.removeAttribute("src");
+    });
+  </script>
+</body>
+</html>
