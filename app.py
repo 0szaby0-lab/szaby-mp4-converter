@@ -539,9 +539,13 @@ def probe_cover_title_colors(cover_path: Path | None) -> tuple[str, str]:
         if proc.returncode == 0 and len(proc.stdout) >= 3:
             r, g, b = proc.stdout[0], proc.stdout[1], proc.stdout[2]
             luma = 0.299 * r + 0.587 * g + 0.114 * b
-            if luma > 145:
+            if luma > 130:
                 return ("&H0012151F", "&H90FFFFFF")
-            return ("&H0066E8FF" if luma < 75 else "&H00FFFFFF", "&HB0000000")
+            # Complementary bright color for dark/medium backgrounds (ASS BGR)
+            cr = min(255, max(165, 255 - r + 50))
+            cg = min(255, max(165, 255 - g + 50))
+            cb = min(255, max(165, 255 - b + 50))
+            return (f"&H00{cb:02X}{cg:02X}{cr:02X}", "&HB0000000")
     except Exception:
         pass
     return ("&H00FFFFFF", "&HB0000000")

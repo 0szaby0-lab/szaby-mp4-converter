@@ -2076,15 +2076,23 @@
           const sx = Math.round(W * 0.2), sy = Math.round(H * 0.18);
           const sw = Math.max(1, Math.round(W * 0.6)), sh = Math.max(1, Math.round(H * 0.18));
           const px = bCtx.getImageData(sx, sy, sw, sh).data;
-          let sumLuma = 0, cnt = 0;
+          let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
           for (let i = 0; i < px.length; i += 16) {
-            sumLuma += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+            sumR += px[i];
+            sumG += px[i + 1];
+            sumB += px[i + 2];
             cnt++;
           }
-          const avgLuma = cnt ? sumLuma / cnt : 0;
+          const avgR = cnt ? Math.round(sumR / cnt) : 0;
+          const avgG = cnt ? Math.round(sumG / cnt) : 0;
+          const avgB = cnt ? Math.round(sumB / cnt) : 0;
+          const avgLuma = 0.299 * avgR + 0.587 * avgG + 0.114 * avgB;
           const tSize = Math.max(36, Math.round(Math.min(W, H) * 0.068));
           const tStroke = avgLuma > 130 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
-          const tFill = avgLuma > 130 ? "#12151f" : (avgLuma < 75 ? "#ffe866" : "#ffffff");
+          const cr = Math.min(255, Math.max(165, 255 - avgR + 50));
+          const cg = Math.min(255, Math.max(165, 255 - avgG + 50));
+          const cb = Math.min(255, Math.max(165, 255 - avgB + 50));
+          const tFill = avgLuma > 130 ? "#12151f" : `rgb(${cr},${cg},${cb})`;
           drawTitleOn = (targetCtx, alpha) => {
             if (alpha <= 0.01) return;
             targetCtx.save();
