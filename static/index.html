@@ -1016,6 +1016,14 @@
             <input type="text" id="titleInput" name="title" class="input" placeholder="Automatikus (Suno dal címe)" />
           </div>
 
+          <label class="toggle-row" for="enableTitleOverlayCheck">
+            <div class="toggle-copy">
+              <span class="toggle-title">Zene címének beégetése a videóba</span>
+              <span class="toggle-desc">Külön kapcsoló: a videó tetején/közepén jeleníti meg a címet a háttérhez igazodó színnel</span>
+            </div>
+            <input type="checkbox" id="enableTitleOverlayCheck" class="switch" />
+          </label>
+
           <details class="advanced">
             <summary>Haladó beállítások (proxy URL, privát token)</summary>
             <div style="display:flex; flex-direction:column; gap:12px;">
@@ -2297,6 +2305,9 @@
       if (titleInput.value.trim()) fd.append("title", titleInput.value.trim());
       if (jwtInput.value.trim()) fd.append("jwt", jwtInput.value.trim());
       if (directMp4Check.checked) fd.append("prefer_direct_mp4", "1");
+      if (document.getElementById("enableTitleOverlayCheck")?.checked) {
+        fd.append("enable_title_overlay", "1");
+      }
       if (enableSubtitlesCheck.checked) {
         fd.append("enable_subtitles", "1");
         fd.append("subtitle_mode", getSelectedSubtitleMode());

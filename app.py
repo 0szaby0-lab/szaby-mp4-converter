@@ -512,6 +512,41 @@ def _resolve_suno_song(
     return entry["song_id"], entry["meta"], entry
 
 
+def probe_cover_title_colors(cover_path: Path | None) -> tuple[str, str]:
+    """Sample upper-middle of cover image to pick high-contrast ASS BGR title colors."""
+    if not cover_path or not cover_path.exists():
+        return ("&H00FFFFFF", "&HB0000000")
+    try:
+        proc = subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(cover_path),
+                "-vf",
+                "crop=iw*0.6:ih*0.22:iw*0.2:ih*0.18,scale=1:1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "pipe:1",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=10,
+        )
+        if proc.returncode == 0 and len(proc.stdout) >= 3:
+            r, g, b = proc.stdout[0], proc.stdout[1], proc.stdout[2]
+            luma = 0.299 * r + 0.587 * g + 0.114 * b
+            if luma > 145:
+                return ("&H0012151F", "&H90FFFFFF")
+            return ("&H0066E8FF" if luma < 75 else "&H00FFFFFF", "&HB0000000")
+    except Exception:
+        pass
+    return ("&H00FFFFFF", "&HB0000000")
+
+
 def run_job(
     job: Job,
     tmp_dir: Path,
@@ -530,6 +565,7 @@ def run_job(
     subtitle_mode: str = "karaoke",
     lyrics_text: str = "",
     subtitle_offset: float = 0.0,
+    enable_title_overlay: bool = False,
 ) -> None:
     try:
         jwt = get_effective_suno_jwt(jwt)
@@ -761,25 +797,47 @@ def run_job(
                     offset_s=subtitle_offset,
                 )
 
-            if subtitle_lines:
+            if subtitle_lines or enable_title_overlay:
                 out_w, out_h = probe_cover_output_size(cover_file, aspect)
+                t_col, t_out = ("&H00FFFFFF", "&HB0000000")
+                if enable_title_overlay:
+                    t_col, t_out = probe_cover_title_colors(cover_file)
                 ass_content = build_ass_subtitles(
                     subtitle_lines,
                     mode=subtitle_mode,
                     width=out_w,
                     height=out_h,
+                    title=job.title if enable_title_overlay else "",
+                    title_color=t_col,
+                    title_outline_color=t_out,
                 )
                 ass_path = tmp_dir / "subs.ass"
                 ass_path.write_text(ass_content, encoding="utf-8")
 
+        if enable_title_overlay and not enable_subtitles and job.title:
+            out_w, out_h = probe_cover_output_size(cover_file, aspect)
+            t_col, t_out = probe_cover_title_colors(cover_file)
+            ass_content = build_ass_subtitles(
+                [],
+                mode=subtitle_mode,
+                width=out_w,
+                height=out_h,
+                title=job.title,
+                title_color=t_col,
+                title_outline_color=t_out,
+            )
+            ass_path = tmp_dir / "subs.ass"
+            ass_path.write_text(ass_content, encoding="utf-8")
+
         out_mp4 = OUTPUT_DIR / f"{job.id}.mp4"
         job.filename = f"{sanitize_filename(job.title)}.mp4"
         job.mimetype = "video/mp4"
-        job.stage = (
-            "Konvertálás MP4 videóvá felirattal..."
-            if ass_path
-            else "Konvertálás MP4 videóvá..."
-        )
+        if enable_subtitles and ass_path:
+            job.stage = "Konvertálás MP4 videóvá felirattal..."
+        elif enable_title_overlay and ass_path:
+            job.stage = "Konvertálás MP4 videóvá címmel..."
+        else:
+            job.stage = "Konvertálás MP4 videóvá..."
         job.progress = 25
         convert_to_mp4(
             job,
@@ -1074,6 +1132,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
     output_format = (request.forms.get("output_format") or "mp4").strip().lower()
     prefer_direct_mp4 = (request.forms.get("prefer_direct_mp4") or "").strip() in ("1", "true", "on")
     enable_subtitles = (request.forms.get("enable_subtitles") or "").strip() in ("1", "true", "on")
+    enable_title_overlay = (request.forms.get("enable_title_overlay") or "").strip() in ("1", "true", "on")
     subtitle_mode = (request.forms.get("subtitle_mode") or "karaoke").strip().lower()
     lyrics_text = (request.forms.get("lyrics_text") or "").strip()
     try:
@@ -1158,6 +1217,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
             "output_format": output_format,
             "prefer_direct_mp4": prefer_direct_mp4,
             "enable_subtitles": enable_subtitles,
+            "enable_title_overlay": enable_title_overlay,
             "subtitle_mode": subtitle_mode,
             "lyrics_text": lyrics_text,
             "subtitle_offset": subtitle_offset,

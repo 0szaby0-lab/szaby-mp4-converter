@@ -515,16 +515,21 @@ def build_ass_subtitles(
     mode: str = "karaoke",
     width: int = 1080,
     height: int = 1080,
+    title: str = "",
+    title_color: str = "&H00FFFFFF",
+    title_outline_color: str = "&HB0000000",
 ) -> str:
     """Generate an ASS subtitle script in 'line', 'karaoke', or 'typewriter' mode."""
     min_dim = min(width, height)
     font_size = max(34, int(round(min_dim * 0.052)))
     next_font_size = max(24, int(round(font_size * 0.68)))
-    margin_v = max(56, int(round(height * 0.075)))
+    title_font_size = max(42, int(round(min_dim * 0.068)))
+    title_margin_v = max(80, int(round(height * 0.24)))
+    margin_v = max(72, int(round(height * 0.11)))
     margin_h = max(44, int(round(width * 0.055)))
 
-    primary_color = "&H00FFFFFF" if mode == "line" else "&H00FFD400"
-    secondary_color = "&H00E2E8F0" if mode == "line" else "&H35FFFFFF"
+    primary_color = "&H00FFFFFF"
+    secondary_color = "&H65FFFFFF" if mode == "karaoke" else "&H00FFFFFF"
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -535,15 +540,21 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Main,Roboto,{font_size},{primary_color},{secondary_color},&H00080B14,&H90080B14,-1,0,0,0,100,100,0,0,1,3.5,1.5,2,{margin_h},{margin_h},{margin_v},1
+Style: Main,Roboto,{font_size},{primary_color},{secondary_color},&H80000000,&H60000000,-1,0,0,0,100,100,0,0,1,2.5,2.5,2,{margin_h},{margin_h},{margin_v},1
 Style: NextLine,Roboto,{next_font_size},&H70CBD5E1,&H70CBD5E1,&H40080B14,&H60080B14,0,0,0,0,100,100,0,0,1,2,0,2,{margin_h},{margin_h},{max(22, margin_v - font_size - 6)},1
+Style: SongTitle,Roboto,{title_font_size},{title_color},{title_color},{title_outline_color},&H80000000,-1,0,0,0,100,100,1,0,1,4.0,3.0,8,{margin_h},{margin_h},{title_margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events: list[str] = []
+    clean_title = title.strip()
+    if clean_title:
+        events.append(
+            f"Dialogue: 1,0:00:00.00,9:59:59.00,SongTitle,,0,0,0,,{{\\fad(350,350)}}{_escape_ass(clean_title)}"
+        )
 
-    for ln in lines:
+    for idx, ln in enumerate(lines):
         if not ln.words:
             continue
         start_str = _format_ass_time(ln.start_s)
@@ -588,8 +599,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             kf_parts.append(f"{{\\kf{dur_cs}}}{_escape_ass(w.text)} ")
             cursor = max(cursor, w.end_s)
         karaoke_text = "".join(kf_parts).rstrip()
+        upcoming: list[str] = []
+        for nxt in lines[idx + 1 : idx + 3]:
+            if nxt.words:
+                nxt_txt = " ".join(_escape_ass(w.text) for w in nxt.words)
+                upcoming.append(f"{{\\rNextLine}}{nxt_txt}")
+        full_text = karaoke_text + (("\\N" + "\\N".join(upcoming)) if upcoming else "")
         events.append(
-            f"Dialogue: 0,{start_str},{end_str},Main,,0,0,0,,{{\\fad(100,100)}}{karaoke_text}"
+            f"Dialogue: 0,{start_str},{end_str},Main,,0,0,0,,{{\\fad(100,100)}}{full_text}"
         )
 
     return header + "\n".join(events) + "\n"
