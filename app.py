@@ -42,6 +42,7 @@ from suno_client import (
     discover_suno_songs,
     download_suno_audio,
     fetch_rights,
+    get_effective_suno_jwt,
     is_allowed_cdn_url,
     is_allowed_suno_page_url,
     load_aligned_lyrics,
@@ -531,7 +532,7 @@ def run_job(
     subtitle_offset: float = 0.0,
 ) -> None:
     try:
-        jwt = jwt or os.environ.get("SUNO_JWT") or None
+        jwt = get_effective_suno_jwt(jwt)
         cleanup_old_jobs()
         suno_entry: dict[str, Any] | None = None
         suno_meta: dict[str, Any] | None = None
@@ -857,7 +858,7 @@ def api_capabilities() -> dict[str, Any]:
 def api_suno_inspect() -> dict[str, Any] | HTTPResponse:
     payload = request.json if isinstance(request.json, dict) else {}
     suno_url = str(payload.get("url") or request.forms.get("url") or "").strip()
-    jwt = str(payload.get("jwt") or request.forms.get("jwt") or os.environ.get("SUNO_JWT") or "").strip() or None
+    jwt = get_effective_suno_jwt(str(payload.get("jwt") or request.forms.get("jwt") or "").strip() or None)
 
     if not suno_url:
         response.status = 400
@@ -919,7 +920,7 @@ def api_suno_inspect() -> dict[str, Any] | HTTPResponse:
 def api_suno_lyrics() -> dict[str, Any] | HTTPResponse:
     payload = request.json if isinstance(request.json, dict) else {}
     song_id = str(payload.get("song_id") or request.forms.get("song_id") or "").strip()
-    jwt = str(payload.get("jwt") or request.forms.get("jwt") or os.environ.get("SUNO_JWT") or "").strip() or None
+    jwt = get_effective_suno_jwt(str(payload.get("jwt") or request.forms.get("jwt") or "").strip() or None)
     if not UUID_RE.fullmatch(song_id):
         response.status = 400
         return {"error": "Érvénytelen Suno dal azonosító."}

@@ -1011,18 +1011,17 @@
             </div>
           </div>
 
+          <div class="field">
+            <label for="titleInput">Zene / videó címe (üresen hagyva a Suno címét használja)</label>
+            <input type="text" id="titleInput" name="title" class="input" placeholder="Automatikus (Suno dal címe)" />
+          </div>
+
           <details class="advanced">
-            <summary>Haladó beállítások (egyedi cím, proxy URL, privát token)</summary>
+            <summary>Haladó beállítások (proxy URL, privát token)</summary>
             <div style="display:flex; flex-direction:column; gap:12px;">
-              <div class="grid-2">
-                <div class="field">
-                  <label for="titleInput">Egyedi fájlnév / cím (opcionális)</label>
-                  <input type="text" id="titleInput" name="title" class="input" placeholder="Automatikus a dal címe alapján" />
-                </div>
-                <div class="field">
-                  <label for="jwtInput">Suno __session token (opcionális)</label>
-                  <input type="password" id="jwtInput" name="jwt" class="input" placeholder="Csak saját / privát dalokhoz" autocomplete="off" />
-                </div>
+              <div class="field">
+                <label for="jwtInput">Suno __session token (opcionális)</label>
+                <input type="password" id="jwtInput" name="jwt" class="input" placeholder="Csak saját / privát dalokhoz" autocomplete="off" />
               </div>
               <div class="field">
                 <label for="proxyInput">Külső Vercel Proxy URL (GitHub Pages esetén)</label>

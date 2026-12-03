@@ -687,3 +687,79 @@ def discover_suno_songs(
         raise SunoError("metadata", "A Suno metaadatok lekérése sikertelen volt (privát vagy törölt dal).")
 
     return entries
+
+
+_CACHED_REFRESHED_JWT: str | None = None
+_CACHED_REFRESHED_EXP: float = 0.0
+
+
+def refresh_suno_jwt_from_client(client_cookie: str) -> str | None:
+    """Exchange a long-lived Clerk __client cookie for a fresh Suno __session JWT."""
+    global _CACHED_REFRESHED_JWT, _CACHED_REFRESHED_EXP
+    import os
+    import time
+
+    cookie_val = client_cookie.strip()
+    if not cookie_val:
+        return None
+    if cookie_val.startswith("__client="):
+        cookie_val = cookie_val[len("__client=") :].strip()
+
+    now = time.time()
+    if _CACHED_REFRESHED_JWT and now < _CACHED_REFRESHED_EXP - 120:
+        return _CACHED_REFRESHED_JWT
+
+    headers = {
+        "User-Agent": DEFAULT_HEADERS["User-Agent"],
+        "Cookie": f"__client={cookie_val}",
+        "Origin": "https://suno.com",
+        "Referer": "https://suno.com/",
+    }
+    try:
+        req = urllib.request.Request(
+            "https://auth.suno.com/v1/client?_is_native=false",
+            headers=headers,
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        client_obj = data.get("response") or data
+        sid = client_obj.get("last_active_session_id")
+        if not sid:
+            sessions = client_obj.get("sessions") or []
+            if sessions and isinstance(sessions[0], dict):
+                sid = sessions[0].get("id")
+        if not sid:
+            return None
+
+        req2 = urllib.request.Request(
+            f"https://auth.suno.com/v1/client/sessions/{sid}/tokens?_is_native=false",
+            data=b"",
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(req2, timeout=15) as resp2:
+            tok_data = json.loads(resp2.read().decode("utf-8", "replace"))
+        jwt = tok_data.get("jwt")
+        if isinstance(jwt, str) and jwt.count(".") == 2:
+            _CACHED_REFRESHED_JWT = jwt
+            _CACHED_REFRESHED_EXP = now + 2700  # 45 minutes cache
+            return jwt
+    except Exception:
+        return None
+    return None
+
+
+def get_effective_suno_jwt(explicit_jwt: str | None = None) -> str | None:
+    """Return explicit JWT, or auto-refresh via SUNO_CLIENT_COOKIE, or fall back to SUNO_JWT."""
+    import os
+
+    if explicit_jwt and explicit_jwt.strip():
+        return explicit_jwt.strip()
+    client_cookie = os.environ.get("SUNO_CLIENT_COOKIE", "").strip()
+    if client_cookie:
+        refreshed = refresh_suno_jwt_from_client(client_cookie)
+        if refreshed:
+            return refreshed
+    env_jwt = os.environ.get("SUNO_JWT", "").strip()
+    return env_jwt or None
+
