@@ -196,13 +196,32 @@ def group_aligned_words(raw_words: list[dict[str, Any]]) -> list[SubtitleLine]:
             filtered.append(w)
 
         if filtered:
-            lines.append(
-                SubtitleLine(
-                    start_s=filtered[0].start_s,
-                    end_s=max(filtered[0].start_s + 0.25, filtered[-1].end_s),
-                    words=filtered,
+            joined = " ".join(w.text for w in filtered).strip()
+            has_open = "[" in joined
+            has_close = "]" in joined
+            if has_open and not has_close:
+                group_aligned_words._in_bracket = True  # type: ignore[attr-defined]
+            elif getattr(group_aligned_words, "_in_bracket", False):
+                if has_close:
+                    group_aligned_words._in_bracket = False  # type: ignore[attr-defined]
+            elif (
+                joined
+                and not re.search(r"[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]", joined)
+                and re.search(
+                    r"\b(melodic|vocals|emotional|r'n'b|rnb|hip-hop|hiphop|heavy bass|synth|mid-tempo|beat|flow|guitar intro)\b",
+                    joined,
+                    re.IGNORECASE,
                 )
-            )
+            ):
+                pass
+            else:
+                lines.append(
+                    SubtitleLine(
+                        start_s=filtered[0].start_s,
+                        end_s=max(filtered[0].start_s + 0.25, filtered[-1].end_s),
+                        words=filtered,
+                    )
+                )
         current_words = []
         current_chars = 0
 
