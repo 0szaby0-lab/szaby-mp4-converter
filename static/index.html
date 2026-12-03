@@ -2071,6 +2071,7 @@
         bCtx.fillStyle = grad;
         bCtx.fillRect(0, H * 0.62, W, H * 0.38);
 
+        let drawTitleOn = null;
         if (titleOverlayOn && displayTitle) {
           const sx = Math.round(W * 0.2), sy = Math.round(H * 0.18);
           const sw = Math.max(1, Math.round(W * 0.6)), sh = Math.max(1, Math.round(H * 0.18));
@@ -2082,14 +2083,22 @@
           }
           const avgLuma = cnt ? sumLuma / cnt : 0;
           const tSize = Math.max(36, Math.round(Math.min(W, H) * 0.068));
-          bCtx.font = `800 ${tSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-          bCtx.textAlign = "center";
-          bCtx.textBaseline = "middle";
-          bCtx.lineWidth = Math.max(5, Math.round(tSize * 0.16));
-          bCtx.strokeStyle = avgLuma > 145 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
-          bCtx.fillStyle = avgLuma > 145 ? "#12151f" : (avgLuma < 75 ? "#ffe866" : "#ffffff");
-          bCtx.strokeText(displayTitle, W / 2, H * 0.24, W * 0.88);
-          bCtx.fillText(displayTitle, W / 2, H * 0.24, W * 0.88);
+          const tStroke = avgLuma > 145 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
+          const tFill = avgLuma > 145 ? "#12151f" : (avgLuma < 75 ? "#ffe866" : "#ffffff");
+          drawTitleOn = (targetCtx, alpha) => {
+            if (alpha <= 0.01) return;
+            targetCtx.save();
+            targetCtx.globalAlpha = alpha;
+            targetCtx.font = `800 ${tSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+            targetCtx.textAlign = "center";
+            targetCtx.textBaseline = "middle";
+            targetCtx.lineWidth = Math.max(5, Math.round(tSize * 0.16));
+            targetCtx.strokeStyle = tStroke;
+            targetCtx.fillStyle = tFill;
+            targetCtx.strokeText(displayTitle, W / 2, H * 0.24, W * 0.88);
+            targetCtx.fillText(displayTitle, W / 2, H * 0.24, W * 0.88);
+            targetCtx.restore();
+          };
         }
 
         const workCanvas = document.createElement("canvas");
@@ -2123,6 +2132,16 @@
         if (!events.length) {
           events.push({ dur: totalDur, line: null, activeWord: -1 });
         }
+        if (drawTitleOn && events[0].dur > 0.6) {
+          const firstEv = events.shift();
+          const rem = firstEv.dur - 0.45;
+          events.unshift(
+            { dur: 0.15, line: firstEv.line, activeWord: firstEv.activeWord, titleAlpha: 0.0 },
+            { dur: 0.15, line: firstEv.line, activeWord: firstEv.activeWord, titleAlpha: 0.35 },
+            { dur: 0.15, line: firstEv.line, activeWord: firstEv.activeWord, titleAlpha: 0.72 },
+            { dur: rem, line: firstEv.line, activeWord: firstEv.activeWord, titleAlpha: 1.0 }
+          );
+        }
 
         const fontSize = Math.max(24, Math.round(W * 0.044));
         const lineHeight = Math.round(fontSize * 1.28);
@@ -2132,14 +2151,16 @@
 
         for (let ei = 0; ei < events.length; ei++) {
           const ev = events[ei];
+          const tAlpha = ev.titleAlpha !== undefined ? ev.titleAlpha : 1.0;
           let fname;
-          if (!ev.line && blankName) {
+          if (!ev.line && blankName && tAlpha === 1.0) {
             fname = blankName;
           } else {
             fname = `sf_${String(ei).padStart(4, "0")}.jpg`;
-            if (!ev.line) blankName = fname;
+            if (!ev.line && tAlpha === 1.0) blankName = fname;
             ctx.clearRect(0, 0, W, H);
             ctx.drawImage(baseCanvas, 0, 0);
+            if (drawTitleOn) drawTitleOn(ctx, tAlpha);
             if (ev.line) {
               ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
               ctx.textBaseline = "middle";
