@@ -1011,7 +1011,7 @@ def api_subtitles_timeline() -> dict[str, Any]:
     payload = request.json if isinstance(request.json, dict) else {}
     song_id = str(payload.get("song_id") or "").strip()
     lyrics_text = str(payload.get("lyrics_text") or "").strip()
-    jwt = str(payload.get("jwt") or os.environ.get("SUNO_JWT") or "").strip() or None
+    jwt = get_effective_suno_jwt(str(payload.get("jwt") or "").strip() or None)
     try:
         offset_s = max(-30.0, min(30.0, float(payload.get("subtitle_offset") or 0.0)))
     except (ValueError, TypeError):
