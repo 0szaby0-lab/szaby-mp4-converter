@@ -894,7 +894,10 @@ def api_cors_preflight(path: str) -> HTTPResponse:
 
 @app.get("/")
 def index() -> Any:
-    return static_file("index.html", root=str(STATIC_DIR))
+    res = static_file("index.html", root=str(STATIC_DIR))
+    res.set_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+    res.set_header("Pragma", "no-cache")
+    return res
 
 
 @app.get("/vendor/<filepath:path>")
