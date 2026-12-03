@@ -2083,13 +2083,13 @@
           }
           const avgLuma = cnt ? sumLuma / cnt : 0;
           const tSize = Math.max(36, Math.round(Math.min(W, H) * 0.068));
-          const tStroke = avgLuma > 145 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
-          const tFill = avgLuma > 145 ? "#12151f" : (avgLuma < 75 ? "#ffe866" : "#ffffff");
+          const tStroke = avgLuma > 130 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
+          const tFill = avgLuma > 130 ? "#12151f" : (avgLuma < 75 ? "#ffe866" : "#ffffff");
           drawTitleOn = (targetCtx, alpha) => {
             if (alpha <= 0.01) return;
             targetCtx.save();
             targetCtx.globalAlpha = alpha;
-            targetCtx.font = `800 ${tSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+            targetCtx.font = `800 ${tSize}px "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif`;
             targetCtx.textAlign = "center";
             targetCtx.textBaseline = "middle";
             targetCtx.lineWidth = Math.max(5, Math.round(tSize * 0.16));
