@@ -907,6 +907,7 @@
               <label for="outputFormat">Kimeneti formátum</label>
               <select id="outputFormat" name="output_format" class="input">
                 <option value="mp4" selected>MP4 Videó (.mp4)</option>
+                <option value="mp3">Csak MP3 zene (.mp3)</option>
                 <option value="audio">Csak eredeti hang (.m4a / .webm)</option>
               </select>
             </div>
@@ -1226,7 +1227,7 @@
     detectCapabilities();
 
     function syncSubtitleUI() {
-      const subsOn = enableSubtitlesCheck.checked && outputFormat.value !== "audio";
+      const subsOn = enableSubtitlesCheck.checked && outputFormat.value === "mp4";
       subtitleBody.classList.toggle("visible", subsOn);
       liveStyleSelect.disabled = !liveSingingCheck.checked;
       liveStyleRow.style.opacity = liveSingingCheck.checked ? "1" : "0.6";
@@ -1428,11 +1429,15 @@
     });
 
     function syncFormatUI() {
-      const isAudioOnly = outputFormat.value === "audio";
-      videoOptionsRow.style.display = isAudioOnly ? "none" : "grid";
-      subtitlePanel.style.display = isAudioOnly ? "none" : "flex";
+      const fmt = outputFormat.value;
+      const isVideo = fmt === "mp4";
+      videoOptionsRow.style.display = fmt === "audio" ? "none" : "grid";
+      aspectSelect.parentElement.style.display = isVideo ? "flex" : "none";
+      subtitlePanel.style.display = isVideo ? "flex" : "none";
+      const titleTogglePanel = document.getElementById("enableTitleOverlayCheck")?.closest(".subtitle-panel");
+      if (titleTogglePanel) titleTogglePanel.style.display = isVideo ? "flex" : "none";
       syncSubtitleUI();
-      submitBtn.textContent = isAudioOnly ? "Eredeti hang mentése" : "Konvertálás MP4 videóvá";
+      submitBtn.textContent = fmt === "mp3" ? "Konvertálás MP3 zenévé" : (fmt === "audio" ? "Eredeti hang mentése" : "Konvertálás MP4 videóvá");
     }
     outputFormat.addEventListener("change", syncFormatUI);
     syncFormatUI();
@@ -1861,12 +1866,12 @@
       downloadLink.href = resultBlobUrl;
       downloadLink.setAttribute("download", filename);
 
-      if (fmt === "audio") {
+      if (fmt === "audio" || fmt === "mp3") {
         videoPreview.style.display = "none";
         videoPreview.removeAttribute("src");
         audioPreview.style.display = "block";
         audioPreview.src = resultBlobUrl;
-        downloadLink.textContent = `Hang letöltése (${filename.split(".").pop() || "audio"})`;
+        downloadLink.textContent = fmt === "mp3" ? "Zene letöltése (.mp3)" : `Hang letöltése (${filename.split(".").pop() || "audio"})`;
       } else {
         audioPreview.style.display = "none";
         audioPreview.removeAttribute("src");
@@ -1934,6 +1939,32 @@
         setProgress(100, "Kész! Eredeti hang előkészítve.");
         const mime = audioExt === "webm" ? "audio/webm" : "audio/mp4";
         showResultBlob(new Blob([audioBytes], { type: mime }), `${titleBase}.${audioExt}`, "audio");
+        return;
+      }
+
+      if (outFmt === "mp3") {
+        const ffmpeg = await ensureFFmpegWasm();
+        setProgress(60, "Konvertálás MP3 zenévé a böngészőben...");
+        const inAudioName = `input_audio.${audioExt}`;
+        const outMp3Name = "output.mp3";
+        await ffmpeg.writeFile(inAudioName, audioBytes);
+        const exitCode = await ffmpeg.exec([
+          "-i", inAudioName,
+          "-vn",
+          "-c:a", "libmp3lame",
+          "-b:a", bitrate,
+          outMp3Name,
+        ]);
+        if (exitCode !== 0) {
+          try { await ffmpeg.deleteFile(inAudioName); } catch {}
+          throw new Error(`MP3 konvertálási hiba (kód: ${exitCode})`);
+        }
+        const mp3Data = await ffmpeg.readFile(outMp3Name);
+        for (const fName of [inAudioName, outMp3Name]) {
+          try { await ffmpeg.deleteFile(fName); } catch {}
+        }
+        setProgress(100, "Kész! MP3 elkészítve.");
+        showResultBlob(new Blob([mp3Data], { type: "audio/mpeg" }), `${titleBase}.mp3`, "mp3");
         return;
       }
 
@@ -2291,12 +2322,12 @@
           downloadLink.href = data.download_url;
           downloadLink.setAttribute("download", data.filename || "video.mp4");
 
-          if (data.output_format === "audio") {
+          if (data.output_format === "audio" || data.output_format === "mp3") {
             videoPreview.style.display = "none";
             videoPreview.removeAttribute("src");
             audioPreview.style.display = "block";
             audioPreview.src = data.preview_url;
-            downloadLink.textContent = `Hang letöltése (${data.filename?.split(".").pop() || "audio"})`;
+            downloadLink.textContent = data.output_format === "mp3" ? "Zene letöltése (.mp3)" : `Hang letöltése (${data.filename?.split(".").pop() || "audio"})`;
           } else {
             audioPreview.style.display = "none";
             audioPreview.removeAttribute("src");

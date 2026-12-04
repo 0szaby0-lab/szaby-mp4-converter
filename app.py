@@ -73,7 +73,7 @@ ALLOWED_AUDIO = {".mp3", ".m4a", ".wav", ".ogg", ".flac", ".aac", ".webm", ".opu
 ALLOWED_IMAGE = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_ASPECTS = {"original", "square", "landscape", "portrait"}
 ALLOWED_BITRATES = {"192k", "256k", "320k"}
-ALLOWED_OUTPUT_FORMATS = {"mp4", "audio"}
+ALLOWED_OUTPUT_FORMATS = {"mp4", "mp3", "audio"}
 ALLOWED_SUBTITLE_MODES = {"karaoke", "typewriter", "line"}
 JOB_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 
@@ -729,6 +729,46 @@ def run_job(
                         cover_file = dl_cover
             except Exception:
                 pass
+
+        if output_format == "mp3":
+            out_mp3 = OUTPUT_DIR / f"{job.id}.mp3"
+            final_title = custom_title or job.title
+            job.title = sanitize_filename(final_title)
+            job.stage = "MP3 hang készítése..."
+            job.progress = 55
+            cmd = ["ffmpeg", "-y", "-i", str(audio_file)]
+            if cover_file and cover_file.exists():
+                cmd.extend(["-i", str(cover_file), "-map", "0:a", "-map", "1:v", "-c:v", "mjpeg", "-disposition:v", "attached_pic"])
+            else:
+                cmd.extend(["-vn"])
+            cmd.extend([
+                "-c:a", "libmp3lame",
+                "-b:a", bitrate,
+                "-id3v2_version", "3",
+                "-metadata", f"title={job.title}",
+                str(out_mp3),
+            ])
+            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
+            if proc.returncode != 0 and cover_file is not None:
+                # Retry plain MP3 without cover art if cover attachment failed
+                fallback_cmd = [
+                    "ffmpeg", "-y", "-i", str(audio_file), "-vn",
+                    "-c:a", "libmp3lame", "-b:a", bitrate,
+                    "-id3v2_version", "3", "-metadata", f"title={job.title}",
+                    str(out_mp3),
+                ]
+                proc = subprocess.run(fallback_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
+            if proc.returncode != 0 or not out_mp3.exists():
+                raise RuntimeError("Az MP3 konvertálás sikertelen volt.")
+            job.output_path = out_mp3
+            job.mimetype = "audio/mpeg"
+            job.output_format = "mp3"
+            job.filename = f"{job.title}.mp3"
+            job.size_bytes = out_mp3.stat().st_size
+            job.progress = 100
+            job.stage = "Kész! MP3 elmentve."
+            job.status = "done"
+            return
 
         if cover_file is None:
             fb_cover = tmp_dir / "fallback_cover.png"

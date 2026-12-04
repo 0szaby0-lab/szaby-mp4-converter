@@ -230,6 +230,54 @@ class ConverterPipelineTests(unittest.TestCase):
 
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
+    def test_mp3_output_with_cover(self) -> None:
+        tmp_dir = Path(tempfile.mkdtemp(prefix="szaby_mp3_"))
+        job_dir = Path(tempfile.mkdtemp(prefix="szaby_mp3_work_"))
+        out_path: Path | None = None
+        try:
+            audio_path = tmp_dir / "tone.wav"
+            cover_path = tmp_dir / "cover.png"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=440:sample_rate=44100:duration=1",
+                    str(audio_path),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            converter_app.generate_fallback_cover(cover_path)
+            job = converter_app.Job(id="testmp300001")
+            converter_app.run_job(
+                job,
+                job_dir,
+                audio_path,
+                cover_path,
+                "",
+                custom_title="Teszt Zene",
+                bitrate="192k",
+                output_format="mp3",
+            )
+            self.assertEqual(job.status, "done")
+            self.assertEqual(job.output_format, "mp3")
+            self.assertEqual(job.filename, "Teszt Zene.mp3")
+            self.assertIsNotNone(job.output_path)
+            out_path = job.output_path
+            self.assertTrue(out_path.exists())
+            self.assertGreater(out_path.stat().st_size, 1000)
+        finally:
+            import shutil
+
+            if out_path and out_path.exists():
+                out_path.unlink(missing_ok=True)
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            shutil.rmtree(job_dir, ignore_errors=True)
+
 
 class BottleRoutesTests(unittest.TestCase):
     def _wsgi_call(
