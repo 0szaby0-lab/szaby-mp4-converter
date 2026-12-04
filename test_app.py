@@ -74,6 +74,7 @@ class SunoClientTests(unittest.TestCase):
         for allowed in (
             "https://cdn1.suno.ai/test.m4a",
             "https://cdn2.suno.ai/image_large_123.jpeg",
+            "https://cdn-o.suno.com/test.mp4",
             "https://audio.suno.ai/test.webm",
             "https://d2lwuy8qc234o3.cloudfront.net/test.m4a",
             "https://new-distribution.cloudfront.net/test.m4a",
@@ -278,6 +279,55 @@ class ConverterPipelineTests(unittest.TestCase):
             shutil.rmtree(tmp_dir, ignore_errors=True)
             shutil.rmtree(job_dir, ignore_errors=True)
 
+    def test_christmas_frame_mp4_output(self) -> None:
+        args = converter_app.build_video_filter_args("square", christmas_frame=True)
+        self.assertIn("drawbox", " ".join(args))
+        tmp_dir = Path(tempfile.mkdtemp(prefix="szaby_xmas_"))
+        job_dir = Path(tempfile.mkdtemp(prefix="szaby_xmas_work_"))
+        out_path: Path | None = None
+        try:
+            audio_path = tmp_dir / "tone.wav"
+            cover_path = tmp_dir / "cover.png"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=440:sample_rate=44100:duration=1",
+                    str(audio_path),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            converter_app.generate_fallback_cover(cover_path)
+            job = converter_app.Job(id="testxmas0001")
+            converter_app.run_job(
+                job,
+                job_dir,
+                audio_path,
+                cover_path,
+                "",
+                custom_title="Karacsonyi Teszt",
+                aspect="square",
+                enable_christmas_frame=True,
+            )
+            self.assertEqual(job.status, "done")
+            out_path = job.output_path
+            self.assertIsNotNone(out_path)
+            assert out_path is not None
+            self.assertTrue(out_path.exists())
+            self.assertGreater(out_path.stat().st_size, 1000)
+        finally:
+            import shutil
+
+            if out_path and out_path.exists():
+                out_path.unlink(missing_ok=True)
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            shutil.rmtree(job_dir, ignore_errors=True)
+
 
 class BottleRoutesTests(unittest.TestCase):
     def _wsgi_call(
@@ -317,6 +367,11 @@ class BottleRoutesTests(unittest.TestCase):
         status, _, html_bytes = self._wsgi_call("GET", "/")
         self.assertTrue(status.startswith("200"))
         self.assertIn("Készítette: <strong>Szaby</strong>".encode("utf-8"), html_bytes)
+
+        status, headers, bg_bytes = self._wsgi_call("GET", "/christmas-bg.jpg")
+        self.assertTrue(status.startswith("200"))
+        self.assertGreater(len(bg_bytes), 10000)
+        self.assertIn("image/jpeg", headers.get("content-type", ""))
 
         status, _, vendor_bytes = self._wsgi_call("GET", "/vendor/ffmpeg/index.js")
         self.assertTrue(status.startswith("200"))
@@ -427,6 +482,34 @@ class SubtitlesTests(unittest.TestCase):
         reparsed = subtitles.parse_lyrics_input(lrc, total_duration=10.0)
         self.assertEqual(len(reparsed), 2)
         self.assertEqual(reparsed[0].words[0].text, "Hard-luck")
+
+    def test_bracket_tag_blocking_everywhere(self) -> None:
+        raw = [
+            {"word": "[Chorus]\n", "start_s": 0.1, "end_s": 0.2},
+            {"word": "[Pre-", "start_s": 0.2, "end_s": 0.3},
+            {"word": "Hook]", "start_s": 0.3, "end_s": 0.4},
+            {"word": "[Melodic] ", "start_s": 0.4, "end_s": 0.5},
+            {"word": "Száll ", "start_s": 0.5, "end_s": 0.8},
+            {"word": "a ", "start_s": 0.8, "end_s": 1.0},
+            {"word": "dal\n", "start_s": 1.0, "end_s": 1.4},
+            {"word": "[Bridge, softly] ", "start_s": 1.5, "end_s": 1.6},
+            {"word": "Ünnep ", "start_s": 1.6, "end_s": 2.0},
+            {"word": "van", "start_s": 2.0, "end_s": 2.4},
+        ]
+        grouped = subtitles.group_aligned_words(raw)
+        self.assertEqual([ln.plain_text for ln in grouped], ["Száll a dal", "Ünnep van"])
+
+        lrc_with_tags = (
+            "[00:01.00] [Chorus]\n"
+            "[00:02.00] <00:02.00>[Chorus] <00:02.20>Száll <00:02.50>a <00:02.80>dal\n"
+            "[00:05.00] [Outro] Ünnep van [Fade Out]\n"
+        )
+        parsed_lrc = subtitles.parse_lyrics_input(lrc_with_tags, total_duration=10.0)
+        self.assertEqual([ln.plain_text for ln in parsed_lrc], ["Száll a dal", "Ünnep van"])
+
+        plain_inline = "[Chorus] Száll a dal\n[Pre-Hook]\nÜnnep van [Echo]"
+        parsed_plain = subtitles.parse_lyrics_input(plain_inline, total_duration=10.0)
+        self.assertEqual([ln.plain_text for ln in parsed_plain], ["Száll a dal", "Ünnep van"])
 
     def test_srt_and_plain_lyrics_parsing(self) -> None:
         srt = "1\n00:00:01,000 --> 00:00:03,000\nElső sor\n\n2\n00:00:03,500 --> 00:00:05,500\nMásodik sor\n"

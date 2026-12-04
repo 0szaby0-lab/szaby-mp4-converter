@@ -27,7 +27,9 @@ if _ENV_FILE.is_file():
         _line = _line.strip()
         if _line and not _line.startswith("#") and "=" in _line:
             _k, _v = _line.split("=", 1)
-            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+            _k = _k.lstrip("\ufeff").strip()
+            if _k:
+                os.environ.setdefault(_k, _v.strip().strip('"').strip("'"))
 from subtitles import (
     build_ass_subtitles,
     group_aligned_words,
@@ -154,19 +156,29 @@ def download_remote_file(url: str, dest: Path) -> int:
         raise ValueError("Nem engedélyezett távoli URL.")
     req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
     total = 0
-    with urllib.request.urlopen(req, timeout=60) as resp, dest.open("wb") as out:
-        while True:
-            chunk = resp.read(65536)
-            if not chunk:
-                break
-            out.write(chunk)
-            total += len(chunk)
-    return total
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp, dest.open("wb") as out:
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                out.write(chunk)
+                total += len(chunk)
+        return total
+    except urllib.error.HTTPError as exc:
+        if exc.code == 403:
+            from suno_client import _http_get
+
+            data, _ = _http_get(url, timeout=60)
+            dest.write_bytes(data)
+            return len(data)
+        raise
 
 
 def probe_audio_metadata(audio_path: Path) -> dict[str, Any]:
     result: dict[str, Any] = {
         "duration": None,
+        "audio_codec": "",
         "suno_id": None,
         "title": "",
         "artist": "",
@@ -174,6 +186,20 @@ def probe_audio_metadata(audio_path: Path) -> dict[str, Any]:
     }
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg:
+            proc = subprocess.run(
+                [ffmpeg, "-i", str(audio_path)],
+                capture_output=True,
+                text=True,
+            )
+            stderr_txt = proc.stderr or ""
+            m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", stderr_txt)
+            if m:
+                result["duration"] = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+            cm = re.search(r"Audio:\s*([a-zA-Z0-9_]+)", stderr_txt)
+            if cm:
+                result["audio_codec"] = cm.group(1).lower()
         return result
     proc = subprocess.run(
         [
@@ -202,6 +228,8 @@ def probe_audio_metadata(audio_path: Path) -> dict[str, Any]:
     dur_candidates = [fmt.get("duration")]
     for stream in streams:
         if isinstance(stream, dict) and stream.get("codec_type") == "audio":
+            if not result["audio_codec"] and stream.get("codec_name"):
+                result["audio_codec"] = str(stream["codec_name"]).lower()
             dur_candidates.append(stream.get("duration"))
     for raw_dur in dur_candidates:
         try:
@@ -389,6 +417,22 @@ def probe_cover_output_size(cover_path: Path, aspect: str) -> tuple[int, int]:
                         return out_w, out_h
             except Exception:
                 pass
+    else:
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg:
+            proc = subprocess.run(
+                [ffmpeg, "-i", str(cover_path)],
+                capture_output=True,
+                text=True,
+            )
+            m = re.search(r"Video:.*?,\s*(\d+)x(\d+)", proc.stderr or "")
+            if m:
+                w, h = int(m.group(1)), int(m.group(2))
+                if w > 0 and h > 0:
+                    scale = min(1.0, 1920.0 / max(w, h))
+                    out_w = max(2, (int(w * scale) // 2) * 2)
+                    out_h = max(2, (int(h * scale) // 2) * 2)
+                    return out_w, out_h
     return (1080, 1080)
 
 
@@ -400,7 +444,18 @@ def _ass_filter_expr(ass_path: Path) -> str:
     return f"ass='{escaped}'"
 
 
-def build_video_filter_args(aspect: str, ass_path: Path | None = None) -> list[str]:
+def _christmas_frame_filter() -> str:
+    return (
+        "vignette=PI/5,"
+        "drawbox=x=12:y=12:w=iw-24:h=ih-24:color=#b91c1c@0.85:t=8,"
+        "drawbox=x=24:y=24:w=iw-48:h=ih-48:color=#fbbf24@0.82:t=3"
+    )
+
+
+def build_video_filter_args(
+    aspect: str, ass_path: Path | None = None, *, christmas_frame: bool = False
+) -> list[str]:
+    frame_suffix = f",{_christmas_frame_filter()}" if christmas_frame else ""
     ass_suffix = f",{_ass_filter_expr(ass_path)}" if ass_path else ""
     if aspect in ASPECT_DIMENSIONS:
         width, height = ASPECT_DIMENSIONS[aspect]
@@ -409,16 +464,203 @@ def build_video_filter_args(aspect: str, ass_path: Path | None = None) -> list[s
             f"[bg]scale={width}:{height}:force_original_aspect_ratio=increase,"
             f"crop={width}:{height},boxblur=25:4[b];"
             f"[fg]scale={width}:{height}:force_original_aspect_ratio=decrease[f];"
-            f"[b][f]overlay=(W-w)/2:(H-h)/2{ass_suffix},format=yuv420p[v]"
+            f"[b][f]overlay=(W-w)/2:(H-h)/2{frame_suffix}{ass_suffix},setsar=1,format=yuv420p[v]"
         )
         return ["-filter_complex", filter_complex, "-map", "[v]", "-map", "1:a"]
 
     # "original": keep aspect ratio, even dimensions, cap oversized images at 1920px
     vf = (
         "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,"
-        f"scale=trunc(iw/2)*2:trunc(ih/2)*2{ass_suffix},format=yuv420p"
+        f"scale=trunc(iw/2)*2:trunc(ih/2)*2{frame_suffix}{ass_suffix},setsar=1,format=yuv420p"
     )
     return ["-vf", vf]
+
+
+def _apply_christmas_frame_pil(image_path: Path) -> bool:
+    """Render rich Christmas garland, glowing fairy lights, holly & snowflakes onto cover image."""
+    try:
+        from PIL import Image, ImageDraw, ImageFilter
+    except ImportError:
+        return False
+    import math
+
+    try:
+        with Image.open(image_path) as src:
+            base = src.convert("RGBA")
+        w, h = base.size
+        min_dim = min(w, h)
+        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        glow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+        gdraw = ImageDraw.Draw(glow_layer)
+
+        # Warm crimson-gold double frame
+        pad1 = max(12, int(round(min_dim * 0.018)))
+        pad2 = pad1 + max(10, int(round(min_dim * 0.014)))
+        t1 = max(5, int(round(min_dim * 0.007)))
+        t2 = max(2, int(round(min_dim * 0.003)))
+        draw.rectangle([pad1, pad1, w - pad1, h - pad1], outline=(185, 28, 28, 225), width=t1)
+        draw.rectangle([pad2, pad2, w - pad2, h - pad2], outline=(251, 191, 36, 220), width=t2)
+
+        # Top draped evergreen garland & glowing fairy lights
+        swags = 3
+        bulb_colors = [
+            (239, 68, 68, 255),
+            (250, 204, 21, 255),
+            (34, 197, 94, 255),
+            (125, 211, 252, 255),
+        ]
+        wire_pts: list[tuple[float, float]] = []
+        steps = 48
+        x_start = float(pad2)
+        x_end = float(w - pad2)
+        sag = max(22.0, min_dim * 0.042)
+        y_top = float(pad2 + 6)
+        for i in range(steps + 1):
+            u = i / steps
+            px = x_start + (x_end - x_start) * u
+            swag_u = (u * swags) % 1.0
+            py = y_top + math.sin(swag_u * math.pi) * sag
+            wire_pts.append((px, py))
+        for i in range(len(wire_pts) - 1):
+            draw.line([wire_pts[i], wire_pts[i + 1]], fill=(20, 83, 45, 235), width=max(3, int(min_dim * 0.005)))
+
+        # Pine needles along the garland
+        needle_len = max(10, int(min_dim * 0.016))
+        for i in range(1, len(wire_pts), 2):
+            px, py = wire_pts[i]
+            for ang in (-2.4, -1.9, -1.2, 1.2, 1.9, 2.4):
+                nx = px + math.cos(ang) * needle_len
+                ny = py + math.sin(ang) * needle_len * 0.7
+                draw.line([(px, py), (nx, ny)], fill=(22, 101, 52, 190), width=max(1, int(min_dim * 0.0022)))
+
+        # Glowing bulbs hanging along the garland
+        bulb_r = max(5, int(min_dim * 0.0085))
+        for idx in range(2, len(wire_pts) - 1, 3):
+            px, py = wire_pts[idx]
+            col = bulb_colors[(idx // 3) % len(bulb_colors)]
+            gr = bulb_r * 3.0
+            gdraw.ellipse([px - gr, py + 4 - gr, px + gr, py + 4 + gr], fill=(col[0], col[1], col[2], 145))
+            draw.rectangle([px - 2, py - 1, px + 2, py + 3], fill=(71, 85, 105, 240))
+            draw.ellipse([px - bulb_r, py + 2, px + bulb_r, py + 2 + bulb_r * 2], fill=col)
+            draw.ellipse([px - bulb_r * 0.4, py + 4, px + bulb_r * 0.1, py + 4 + bulb_r * 0.6], fill=(255, 255, 255, 200))
+
+        # Corner holly leaves + red berries + snowflakes
+        def draw_holly(cx: float, cy: float, flip_x: float = 1.0) -> None:
+            leaf_r = max(14.0, min_dim * 0.022)
+            for ang_deg in (20, 68):
+                ang = math.radians(ang_deg)
+                lx = cx + flip_x * math.cos(ang) * leaf_r
+                ly = cy + math.sin(ang) * leaf_r
+                poly = [
+                    (cx, cy),
+                    (cx + flip_x * math.cos(ang - 0.35) * leaf_r * 0.7, cy + math.sin(ang - 0.35) * leaf_r * 0.7),
+                    (lx, ly),
+                    (cx + flip_x * math.cos(ang + 0.35) * leaf_r * 0.7, cy + math.sin(ang + 0.35) * leaf_r * 0.7),
+                ]
+                draw.polygon(poly, fill=(21, 128, 61, 235), outline=(134, 239, 172, 160))
+            br = max(4.0, min_dim * 0.0065)
+            for bx, by in ((0, 0), (flip_x * br * 1.4, br * 0.5), (flip_x * br * 0.5, br * 1.4)):
+                draw.ellipse([cx + bx - br, cy + by - br, cx + bx + br, cy + by + br], fill=(220, 38, 38, 250))
+
+        draw_holly(pad2 + 10, pad2 + 12, 1.0)
+        draw_holly(w - pad2 - 10, pad2 + 12, -1.0)
+
+        def draw_flake(cx: float, cy: float, r: float, alpha: int) -> None:
+            lw = max(1, int(round(r * 0.13)))
+            for a in range(6):
+                ang = a * math.pi / 3.0
+                ex = cx + math.sin(ang) * r
+                ey = cy - math.cos(ang) * r
+                draw.line([(cx, cy), (ex, ey)], fill=(255, 255, 255, alpha), width=lw)
+                mx = cx + math.sin(ang) * (r * 0.56)
+                my = cy - math.cos(ang) * (r * 0.56)
+                for b_off in (-0.55, 0.55):
+                    bx = mx + math.sin(ang + b_off) * (r * 0.28)
+                    by = my - math.cos(ang + b_off) * (r * 0.28)
+                    draw.line([(mx, my), (bx, by)], fill=(255, 255, 255, alpha), width=lw)
+
+        flake_r = max(14.0, min_dim * 0.022)
+        c_off = pad2 + max(28.0, min_dim * 0.045)
+        draw_flake(c_off, h - c_off, flake_r, 205)
+        draw_flake(w - c_off, h - c_off, flake_r, 205)
+        draw_flake(c_off + flake_r * 1.6, pad2 + flake_r * 2.4, flake_r * 0.72, 175)
+        draw_flake(w - c_off - flake_r * 1.6, pad2 + flake_r * 2.4, flake_r * 0.72, 175)
+
+        # Edge golden & snowy bokeh sparkles (avoid center cover & bottom subtitle zone)
+        for i in range(28):
+            sx = ((math.sin(i * 12.9898) * 43758.5453) % 1.0 + 1.0) % 1.0
+            sy = ((math.sin(i * 78.233) * 24634.6345) % 1.0 + 1.0) % 1.0
+            if 0.14 < sx < 0.86 and 0.14 < sy < 0.86:
+                continue
+            sr = max(2.0, min_dim * (0.003 + (i % 4) * 0.0018))
+            px, py = sx * w, sy * h
+            col = (253, 224, 71, 130) if i % 2 == 0 else (255, 255, 255, 135)
+            gdraw.ellipse([px - sr * 1.8, py - sr * 1.8, px + sr * 1.8, py + sr * 1.8], fill=col)
+
+        glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=max(4, min_dim * 0.008)))
+        composed = Image.alpha_composite(base, glow_layer)
+        composed = Image.alpha_composite(composed, overlay).convert("RGB")
+        composed.save(image_path, format="PNG")
+        return True
+    except Exception:
+        return False
+
+
+def _precomposite_cover(
+    ffmpeg: str,
+    cover_path: Path,
+    dest_path: Path,
+    *,
+    aspect: str,
+    christmas_frame: bool,
+) -> bool:
+    """Render static blurred-bg / framed cover once so main encoding avoids per-frame boxblur."""
+    filter_args = build_video_filter_args(aspect, ass_path=None, christmas_frame=False)
+    # Replace -map "[v]" -map "1:a" when used on single image without audio
+    fixed_args: list[str] = []
+    skip_next = False
+    for idx, arg in enumerate(filter_args):
+        if skip_next:
+            skip_next = False
+            continue
+        if arg == "-map" and idx + 1 < len(filter_args) and filter_args[idx + 1] == "1:a":
+            skip_next = True
+            continue
+        fixed_args.append(arg)
+    cmd = [
+        ffmpeg,
+        "-nostdin",
+        "-y",
+        "-i",
+        str(cover_path),
+        *fixed_args,
+        "-frames:v",
+        "1",
+        str(dest_path),
+    ]
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    if proc.returncode != 0 or not dest_path.exists() or dest_path.stat().st_size == 0:
+        return False
+    if christmas_frame and not _apply_christmas_frame_pil(dest_path):
+        # Fallback to FFmpeg-only Christmas frame if Pillow is unavailable
+        fb_path = dest_path.with_name(dest_path.stem + "_fb.png")
+        fb_cmd = [
+            ffmpeg,
+            "-nostdin",
+            "-y",
+            "-i",
+            str(dest_path),
+            "-vf",
+            _christmas_frame_filter(),
+            "-frames:v",
+            "1",
+            str(fb_path),
+        ]
+        fb_proc = subprocess.run(fb_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        if fb_proc.returncode == 0 and fb_path.exists() and fb_path.stat().st_size > 0:
+            fb_path.replace(dest_path)
+    return True
 
 
 def convert_to_mp4(
@@ -432,6 +674,8 @@ def convert_to_mp4(
     bitrate: str = "192k",
     ass_path: Path | None = None,
     subtitle_mode: str = "karaoke",
+    christmas_frame: bool = False,
+    audio_codec: str = "",
 ) -> None:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
@@ -442,31 +686,49 @@ def convert_to_mp4(
     elif subtitle_mode == "line":
         fps = "4"
     else:
-        fps = "15"
+        fps = "12"
 
-    filter_args = build_video_filter_args(aspect, ass_path=ass_path)
+    effective_cover = cover_path
+    precomposited_path: Path | None = None
+    if aspect in ASPECT_DIMENSIONS or christmas_frame:
+        candidate = mp4_path.parent / f"{job.id}_precomp.png"
+        if _precomposite_cover(
+            ffmpeg, cover_path, candidate, aspect=aspect, christmas_frame=christmas_frame
+        ):
+            effective_cover = candidate
+            precomposited_path = candidate
+
+    if precomposited_path is not None:
+        filter_args = build_video_filter_args("original", ass_path=ass_path, christmas_frame=False)
+    else:
+        filter_args = build_video_filter_args(aspect, ass_path=ass_path, christmas_frame=christmas_frame)
+
+    can_copy_audio = audio_codec == "aac" and audio_path.suffix.lower() in (".m4a", ".aac", ".mp4")
+    audio_args = ["-c:a", "copy"] if can_copy_audio else ["-c:a", "aac", "-b:a", bitrate]
+    still_args = ["-r", "1", "-g", "300"] if ass_path is None else ["-g", "150"]
     cmd = [
         ffmpeg,
+        "-nostdin",
         "-y",
         "-loop",
         "1",
         "-framerate",
         fps,
         "-i",
-        str(cover_path),
+        str(effective_cover),
         "-i",
         str(audio_path),
         *filter_args,
+        *still_args,
         "-c:v",
         "libx264",
         "-tune",
         "stillimage",
         "-preset",
-        "fast" if ass_path else "medium",
-        "-c:a",
-        "aac",
-        "-b:a",
-        bitrate,
+        "veryfast" if ass_path else "ultrafast",
+        "-threads",
+        "0",
+        *audio_args,
         "-movflags",
         "+faststart",
         *(["-t", f"{duration:.3f}"] if duration else ["-shortest"]),
@@ -476,13 +738,28 @@ def convert_to_mp4(
         str(mp4_path),
     ]
 
+    stderr_chunks: list[str] = []
+
+    def _drain_stderr(pipe: Any) -> None:
+        if pipe is None:
+            return
+        try:
+            stderr_chunks.append(pipe.read())
+        except Exception:
+            pass
+
     with subprocess.Popen(
         cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         bufsize=1,
     ) as proc:
+        err_thread = threading.Thread(target=_drain_stderr, args=(proc.stderr,), daemon=True)
+        err_thread.start()
         assert proc.stdout is not None
         for line in proc.stdout:
             line = line.strip()
@@ -493,8 +770,11 @@ def convert_to_mp4(
                     job.progress = pct
                 except ValueError:
                     pass
-        stderr_out = proc.stderr.read() if proc.stderr else ""
+        err_thread.join(timeout=5)
+        stderr_out = "".join(stderr_chunks)
         code = proc.wait()
+    if precomposited_path is not None:
+        precomposited_path.unlink(missing_ok=True)
     if code != 0 or not mp4_path.exists():
         tail = "\n".join(stderr_out.strip().splitlines()[-5:])
         raise RuntimeError(f"FFmpeg konvertálási hiba: {tail or code}")
@@ -514,12 +794,13 @@ def _resolve_suno_song(
 
 def probe_cover_title_colors(cover_path: Path | None) -> tuple[str, str]:
     """Sample upper-middle of cover image to pick high-contrast ASS BGR title colors."""
-    if not cover_path or not cover_path.exists():
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg or not cover_path or not cover_path.exists():
         return ("&H00FFFFFF", "&HB0000000")
     try:
         proc = subprocess.run(
             [
-                "ffmpeg",
+                ffmpeg,
                 "-v",
                 "error",
                 "-i",
@@ -570,6 +851,7 @@ def run_job(
     lyrics_text: str = "",
     subtitle_offset: float = 0.0,
     enable_title_overlay: bool = False,
+    enable_christmas_frame: bool = False,
 ) -> None:
     try:
         jwt = get_effective_suno_jwt(jwt)
@@ -593,11 +875,13 @@ def run_job(
             job.artist = suno_entry.get("artist", "")
             suno_lyrics = suno_entry.get("lyrics", "")
 
-            # Optional direct MP4 fast path (only if requested, no subtitles, MP4 output, original aspect, no custom cover)
+            # Optional direct MP4 fast path (only if requested, no overlays/subtitles, MP4 output, original aspect, no custom cover)
             video_url = suno_entry.get("video_url", "")
             if (
                 prefer_direct_mp4
                 and not enable_subtitles
+                and not enable_title_overlay
+                and not enable_christmas_frame
                 and output_format == "mp4"
                 and aspect == "original"
                 and cover_file is None
@@ -731,12 +1015,18 @@ def run_job(
                 pass
 
         if output_format == "mp3":
+            ffmpeg = shutil.which("ffmpeg")
+            if not ffmpeg:
+                raise RuntimeError("Az ffmpeg nincs telepítve a rendszeren.")
             out_mp3 = OUTPUT_DIR / f"{job.id}.mp3"
             final_title = custom_title or job.title
             job.title = sanitize_filename(final_title)
             job.stage = "MP3 hang készítése..."
             job.progress = 55
-            cmd = ["ffmpeg", "-y", "-i", str(audio_file)]
+            meta_args = ["-id3v2_version", "3", "-metadata", f"title={job.title}"]
+            if job.artist:
+                meta_args.extend(["-metadata", f"artist={job.artist}"])
+            cmd = [ffmpeg, "-y", "-i", str(audio_file)]
             if cover_file and cover_file.exists():
                 cmd.extend(["-i", str(cover_file), "-map", "0:a", "-map", "1:v", "-c:v", "mjpeg", "-disposition:v", "attached_pic"])
             else:
@@ -744,17 +1034,16 @@ def run_job(
             cmd.extend([
                 "-c:a", "libmp3lame",
                 "-b:a", bitrate,
-                "-id3v2_version", "3",
-                "-metadata", f"title={job.title}",
+                *meta_args,
                 str(out_mp3),
             ])
             proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
             if proc.returncode != 0 and cover_file is not None:
                 # Retry plain MP3 without cover art if cover attachment failed
                 fallback_cmd = [
-                    "ffmpeg", "-y", "-i", str(audio_file), "-vn",
+                    ffmpeg, "-y", "-i", str(audio_file), "-vn",
                     "-c:a", "libmp3lame", "-b:a", bitrate,
-                    "-id3v2_version", "3", "-metadata", f"title={job.title}",
+                    *meta_args,
                     str(out_mp3),
                 ]
                 proc = subprocess.run(fallback_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
@@ -893,6 +1182,8 @@ def run_job(
             bitrate=bitrate,
             ass_path=ass_path,
             subtitle_mode=subtitle_mode,
+            christmas_frame=enable_christmas_frame,
+            audio_codec=str(probed.get("audio_codec") or ""),
         )
 
         job.output_path = out_mp4
@@ -947,6 +1238,11 @@ def index() -> Any:
 @app.get("/vendor/<filepath:path>")
 def vendor_static(filepath: str) -> Any:
     return static_file(filepath, root=str(STATIC_DIR / "vendor"))
+
+
+@app.get("/christmas-bg.jpg")
+def christmas_bg() -> Any:
+    return static_file("christmas-bg.jpg", root=str(STATIC_DIR), mimetype="image/jpeg")
 
 
 @app.get("/api/capabilities")
@@ -1180,6 +1476,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
     prefer_direct_mp4 = (request.forms.get("prefer_direct_mp4") or "").strip() in ("1", "true", "on")
     enable_subtitles = (request.forms.get("enable_subtitles") or "").strip() in ("1", "true", "on")
     enable_title_overlay = (request.forms.get("enable_title_overlay") or "").strip() in ("1", "true", "on")
+    enable_christmas_frame = (request.forms.get("enable_christmas_frame") or "").strip() in ("1", "true", "on")
     subtitle_mode = (request.forms.get("subtitle_mode") or "karaoke").strip().lower()
     lyrics_text = (request.forms.get("lyrics_text") or "").strip()
     try:
@@ -1265,6 +1562,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
             "prefer_direct_mp4": prefer_direct_mp4,
             "enable_subtitles": enable_subtitles,
             "enable_title_overlay": enable_title_overlay,
+            "enable_christmas_frame": enable_christmas_frame,
             "subtitle_mode": subtitle_mode,
             "lyrics_text": lyrics_text,
             "subtitle_offset": subtitle_offset,
@@ -1279,45 +1577,39 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
 def run_video_download_job(job: Job, url: str) -> None:
     tmp_dir = Path(tempfile.mkdtemp(prefix=f"szaby_vid_{job.id}_"))
     try:
-        if "suno.com" in url.lower() or "suno.ai" in url.lower():
+        if is_allowed_suno_page_url(url):
             job.stage = "Suno videó keresése..."
             job.progress = 20
-            songs = inspect_suno_url(url)
+            songs = discover_suno_songs(url, jwt=get_effective_suno_jwt(None), max_songs=1)
             if songs:
                 song = songs[0]
+                sid = str(song.get("song_id") or "")
                 video_candidates = []
-                if getattr(song, "video_url", ""):
-                    video_candidates.append(song.video_url)
-                if getattr(song, "id", ""):
+                if song.get("video_url"):
+                    video_candidates.append(str(song["video_url"]))
+                if sid:
                     video_candidates.extend([
-                        f"https://cdn1.suno.ai/{song.id}.mp4",
-                        f"https://cdn2.suno.ai/{song.id}.mp4",
+                        f"https://cdn1.suno.ai/{sid}.mp4",
+                        f"https://cdn2.suno.ai/{sid}.mp4",
                     ])
                 for v_url in video_candidates:
+                    if not is_allowed_cdn_url(v_url):
+                        continue
                     try:
                         job.stage = "Suno MP4 videó letöltése..."
                         job.progress = 55
-                        req = urllib.request.Request(
-                            v_url,
-                            headers={"User-Agent": "Mozilla/5.0"},
-                        )
+                        req = urllib.request.Request(v_url, headers=DEFAULT_HEADERS)
                         with urllib.request.urlopen(req, timeout=60) as resp:
                             if resp.status == 200:
-                                safe_name = (
-                                    re.sub(
-                                        r"[^a-zA-Z0-9._-]+",
-                                        "_",
-                                        getattr(song, "title", "") or song.id,
-                                    ).strip("_")
-                                    or f"suno_{job.id}"
-                                )
+                                raw_title = str(song.get("title") or sid or f"suno_{job.id}")
+                                safe_name = sanitize_filename(raw_title)
                                 final_path = OUTPUT_DIR / f"{job.id}_{safe_name}.mp4"
                                 with open(final_path, "wb") as f:
                                     shutil.copyfileobj(resp, f)
                                 if final_path.stat().st_size > 1024:
                                     job.output_path = final_path
                                     job.filename = f"{safe_name}.mp4"
-                                    job.title = getattr(song, "title", "") or song.id
+                                    job.title = raw_title
                                     job.output_format = "mp4"
                                     job.size_bytes = final_path.stat().st_size
                                     job.progress = 100

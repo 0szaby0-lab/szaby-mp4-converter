@@ -3,18 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MP4 Videó Stúdió — Szaby</title>
+  <title>🎄 MP4 Videó Stúdió — Szaby (Karácsonyi kiadás)</title>
   <style>
     :root {
-      --bg: #070911;
-      --surface: rgba(18, 22, 36, 0.8);
-      --surface-2: rgba(255, 255, 255, 0.04);
-      --surface-3: rgba(255, 255, 255, 0.07);
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #f3f5fc;
-      --muted: #98a2b8;
-      --accent: #7c5cff;
-      --accent-2: #00d4ff;
+      --bg: #060f0c;
+      --surface: rgba(12, 26, 21, 0.84);
+      --surface-2: rgba(255, 255, 255, 0.045);
+      --surface-3: rgba(255, 255, 255, 0.08);
+      --border: rgba(251, 191, 36, 0.18);
+      --text: #f8fafc;
+      --muted: #a7b8b0;
+      --accent: #dc2626;
+      --accent-2: #f59e0b;
+      --pine: #16a34a;
+      --gold: #fde047;
+      --frost: #bae6fd;
       --success: #22c55e;
       --danger: #ef4444;
       --radius: 20px;
@@ -31,13 +34,87 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       color: var(--text);
       background:
-        radial-gradient(900px 500px at 10% -10%, rgba(124, 92, 255, 0.25), transparent 60%),
-        radial-gradient(700px 450px at 95% 15%, rgba(0, 212, 255, 0.18), transparent 55%),
+        radial-gradient(920px 520px at 8% -8%, rgba(220, 38, 38, 0.24), transparent 58%),
+        radial-gradient(820px 520px at 94% 10%, rgba(22, 163, 74, 0.24), transparent 56%),
+        linear-gradient(180deg, rgba(6, 15, 12, 0.56) 0%, rgba(8, 18, 14, 0.78) 100%),
+        url("christmas-bg.jpg") center / cover fixed no-repeat,
         var(--bg);
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 28px 16px 20px;
+      padding: 40px 16px 24px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .christmas-lights {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      padding: 0 10px;
+      pointer-events: none;
+      z-index: 20;
+      overflow: hidden;
+    }
+
+    .christmas-lights::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: -2%;
+      right: -2%;
+      height: 2px;
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+    }
+
+    .light-bulb {
+      width: 10px;
+      height: 14px;
+      border-radius: 50% 50% 45% 45%;
+      margin-top: 5px;
+      position: relative;
+      animation: twinkle 2.4s infinite ease-in-out;
+    }
+
+    .light-bulb::before {
+      content: "";
+      position: absolute;
+      top: -3px;
+      left: 3px;
+      width: 4px;
+      height: 4px;
+      background: #475569;
+      border-radius: 1px;
+    }
+
+    .light-bulb.red { background: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.85); }
+    .light-bulb.gold { background: #facc15; box-shadow: 0 0 12px rgba(250, 204, 21, 0.85); animation-delay: 0.6s; }
+    .light-bulb.green { background: #22c55e; box-shadow: 0 0 12px rgba(34, 197, 94, 0.85); animation-delay: 1.2s; }
+    .light-bulb.ice { background: #7dd3fc; box-shadow: 0 0 12px rgba(125, 211, 252, 0.85); animation-delay: 1.8s; }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.95; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.9); }
+    }
+
+    body.no-festive-fx #snowCanvas,
+    body.no-festive-fx .christmas-lights {
+      display: none;
     }
 
     .shell {
@@ -48,6 +125,8 @@
       flex-direction: column;
       justify-content: center;
       gap: 20px;
+      position: relative;
+      z-index: 1;
     }
 
     .hero {
@@ -71,13 +150,13 @@
       gap: 8px;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(124, 92, 255, 0.14);
-      border: 1px solid rgba(124, 92, 255, 0.35);
+      background: rgba(220, 38, 38, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.42);
       font-size: 12px;
       font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: #c8baff;
+      color: #fde68a;
     }
 
     .mode-badge {
@@ -86,26 +165,45 @@
       gap: 6px;
       padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(0, 212, 255, 0.1);
-      border: 1px solid rgba(0, 212, 255, 0.28);
+      background: rgba(22, 163, 74, 0.16);
+      border: 1px solid rgba(74, 222, 128, 0.34);
       font-size: 11px;
       font-weight: 600;
-      color: #8ce9ff;
+      color: #bbf7d0;
+    }
+
+    .fx-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(186, 230, 253, 0.12);
+      border: 1px solid rgba(186, 230, 253, 0.3);
+      font-size: 11px;
+      font-weight: 600;
+      color: #e0f2fe;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .fx-toggle-btn:hover {
+      background: rgba(186, 230, 253, 0.2);
     }
 
     .badge-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--accent-2);
-      box-shadow: 0 0 10px var(--accent-2);
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--gold);
     }
 
     h1 {
       font-size: clamp(1.75rem, 5vw, 2.35rem);
       font-weight: 800;
       letter-spacing: -0.02em;
-      background: linear-gradient(135deg, #ffffff 0%, #c8d2ff 55%, #7de8ff 100%);
+      background: linear-gradient(135deg, #ffffff 0%, #fef08a 48%, #fca5a5 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
@@ -117,32 +215,73 @@
     }
 
     .card {
-      background: var(--surface);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid var(--border);
+      position: relative;
+      background: rgba(8, 20, 16, 0.8);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(251, 191, 36, 0.28);
       border-radius: var(--radius);
       padding: 24px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(254, 240, 138, 0.18);
       display: flex;
       flex-direction: column;
       gap: 18px;
     }
 
+    .card-ornament {
+      position: absolute;
+      top: -14px;
+      width: 92px;
+      height: 76px;
+      pointer-events: none;
+      z-index: 4;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+    }
+
+    .card-ornament.left {
+      left: -12px;
+    }
+
+    .card-ornament.right {
+      right: -12px;
+      transform: scaleX(-1);
+    }
+
+    .bauble-sway {
+      transform-origin: 50% 10%;
+      animation: baubleSway 3.6s ease-in-out infinite;
+    }
+
+    @keyframes baubleSway {
+      0%, 100% { transform: rotate(-3deg); }
+      50% { transform: rotate(3deg); }
+    }
+
+    .hero-garland {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      color: #fde68a;
+      opacity: 0.92;
+      letter-spacing: 0.18em;
+    }
+
     .dropzone {
       position: relative;
-      border: 1.5px dashed rgba(124, 92, 255, 0.45);
+      border: 1.5px dashed rgba(251, 191, 36, 0.48);
       border-radius: 16px;
       padding: 22px 18px;
       text-align: center;
-      background: linear-gradient(180deg, rgba(124, 92, 255, 0.06), rgba(0, 212, 255, 0.03));
+      background: linear-gradient(180deg, rgba(220, 38, 38, 0.08), rgba(22, 163, 74, 0.06));
       cursor: pointer;
       transition: border-color 0.2s, background 0.2s, transform 0.15s;
     }
 
     .dropzone.dragover {
-      border-color: var(--accent-2);
-      background: rgba(0, 212, 255, 0.09);
+      border-color: var(--gold);
+      background: rgba(250, 204, 21, 0.1);
       transform: scale(1.01);
     }
 
@@ -154,14 +293,15 @@
     }
 
     .dz-icon {
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       margin: 0 auto 10px;
       border-radius: 12px;
-      background: rgba(124, 92, 255, 0.16);
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.28), rgba(245, 158, 11, 0.2));
+      border: 1px solid rgba(251, 191, 36, 0.3);
       display: grid;
       place-items: center;
-      color: #c8baff;
+      color: #fde68a;
     }
 
     .dz-title {
@@ -257,13 +397,13 @@
     }
 
     select.input option {
-      background: #121624;
-      color: #f3f5fc;
+      background: #0d1d17;
+      color: #f8fafc;
     }
 
     .input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.2);
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
     }
 
     .url-row {
@@ -280,9 +420,9 @@
     .btn-secondary {
       padding: 0 14px;
       border-radius: 12px;
-      border: 1px solid rgba(0, 212, 255, 0.35);
-      background: rgba(0, 212, 255, 0.12);
-      color: #9ae8ff;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
       font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
@@ -291,7 +431,7 @@
     }
 
     .btn-secondary:hover:not(:disabled) {
-      background: rgba(0, 212, 255, 0.2);
+      background: rgba(245, 158, 11, 0.24);
     }
 
     .btn-secondary:disabled {
@@ -351,7 +491,7 @@
       padding: 14px;
       border-radius: 14px;
       background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(124, 92, 255, 0.28);
+      border: 1px solid rgba(251, 191, 36, 0.32);
     }
 
     .suno-panel.visible {
@@ -364,7 +504,7 @@
       align-items: center;
       font-size: 0.82rem;
       font-weight: 700;
-      color: #c8baff;
+      color: #fde68a;
     }
 
     .suno-list {
@@ -395,8 +535,8 @@
     }
 
     .suno-item.selected {
-      background: rgba(124, 92, 255, 0.15);
-      border-color: rgba(124, 92, 255, 0.55);
+      background: rgba(220, 38, 38, 0.18);
+      border-color: rgba(251, 191, 36, 0.55);
     }
 
     .suno-item img {
@@ -435,8 +575,8 @@
       font-weight: 700;
       padding: 4px 8px;
       border-radius: 999px;
-      background: rgba(0, 212, 255, 0.12);
-      color: #7de8ff;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
       flex-shrink: 0;
     }
 
@@ -477,14 +617,14 @@
     .btn-primary {
       width: 100%;
       padding: 14px 20px;
-      border: none;
+      border: 1px solid rgba(253, 224, 71, 0.32);
       border-radius: 14px;
       font-size: 1rem;
       font-weight: 700;
       color: #ffffff;
       cursor: pointer;
-      background: linear-gradient(135deg, var(--accent) 0%, #5b6cff 50%, var(--accent-2) 100%);
-      box-shadow: 0 10px 30px rgba(124, 92, 255, 0.35);
+      background: linear-gradient(135deg, #b91c1c 0%, #dc2626 52%, #d97706 100%);
+      box-shadow: 0 10px 30px rgba(220, 38, 38, 0.35);
       transition: transform 0.15s, filter 0.15s, opacity 0.2s;
     }
 
@@ -557,8 +697,8 @@
       gap: 12px;
       padding: 14px 16px;
       border-radius: 14px;
-      background: rgba(124, 92, 255, 0.06);
-      border: 1px solid rgba(124, 92, 255, 0.25);
+      background: rgba(22, 163, 74, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.22);
     }
 
     .toggle-row {
@@ -825,11 +965,13 @@
       text-align: center;
       font-size: 0.88rem;
       color: var(--muted);
+      position: relative;
+      z-index: 1;
     }
 
     footer strong {
       color: var(--text);
-      background: linear-gradient(90deg, #c8baff, #7de8ff);
+      background: linear-gradient(90deg, #fde047, #fca5a5);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       font-weight: 800;
@@ -837,19 +979,63 @@
   </style>
 </head>
 <body>
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
+  <div class="christmas-lights" id="christmasLights" aria-hidden="true"></div>
   <main class="shell">
     <header class="hero">
       <div class="badge-row">
-        <div class="badge"><span class="badge-dot"></span> Azonnali MP4 Videó Stúdió</div>
+        <div class="badge"><span class="badge-dot"></span> 🎄 Ünnepi Kiadás • MP4 Videó Stúdió</div>
         <div id="modeBadge" class="mode-badge">Mód ellenőrzése...</div>
+        <button type="button" id="fxToggleBtn" class="fx-toggle-btn" title="Hóesés és fényfüzér kapcsoló">❄️ Hóesés: Be</button>
       </div>
       <h1>Hangból &amp; Sunóból azonnal MP4</h1>
-      <p class="subtitle">
+      <div class="hero-garland" aria-hidden="true">❄ ✦ 🎄 ✦ ❄</div>
+      <p class="subtitle" style="color:#d6e4dd;">
         Tölts fel egy hangfájlt (MP3, M4A, WEBM, WAV) vagy illessz be bármilyen Suno linket. Helyi szerveren natív FFmpeg-gel, Vercelen vagy GitHub Pages-en pedig böngészős FFmpeg.wasm + Proxy segítségével készít kész MP4 videót.
       </p>
     </header>
 
     <section class="card">
+      <svg class="card-ornament left" viewBox="0 0 100 84" fill="none" aria-hidden="true">
+        <path d="M8 18 C22 10, 42 8, 68 12" stroke="#14532d" stroke-width="6" stroke-linecap="round"/>
+        <path d="M12 22 C8 38, 10 54, 18 68" stroke="#166534" stroke-width="5" stroke-linecap="round"/>
+        <path d="M26 14 C36 6, 48 6, 56 14 C44 20, 34 20, 26 14Z" fill="#15803d"/>
+        <path d="M10 34 C2 44, 4 56, 14 62 C18 50, 18 40, 10 34Z" fill="#16a34a"/>
+        <circle cx="24" cy="18" r="5" fill="#dc2626"/>
+        <circle cx="31" cy="22" r="4.5" fill="#ef4444"/>
+        <circle cx="22" cy="26" r="4.5" fill="#b91c1c"/>
+        <circle cx="23" cy="16.5" r="1.4" fill="#fecaca"/>
+        <g class="bauble-sway">
+          <line x1="56" y1="12" x2="56" y2="30" stroke="#fde047" stroke-width="1.6"/>
+          <rect x="52" y="29" width="8" height="4" rx="1" fill="#fbbf24"/>
+          <circle cx="56" cy="43" r="11" fill="#dc2626" stroke="#fde047" stroke-width="1.5"/>
+          <circle cx="52.5" cy="39" r="3" fill="#fca5a5" opacity="0.65"/>
+        </g>
+        <g>
+          <line x1="78" y1="12" x2="78" y2="23" stroke="#fde047" stroke-width="1.4"/>
+          <circle cx="78" cy="30" r="7" fill="#f59e0b" stroke="#fef08a" stroke-width="1.3"/>
+        </g>
+      </svg>
+      <svg class="card-ornament right" viewBox="0 0 100 84" fill="none" aria-hidden="true">
+        <path d="M8 18 C22 10, 42 8, 68 12" stroke="#14532d" stroke-width="6" stroke-linecap="round"/>
+        <path d="M12 22 C8 38, 10 54, 18 68" stroke="#166534" stroke-width="5" stroke-linecap="round"/>
+        <path d="M26 14 C36 6, 48 6, 56 14 C44 20, 34 20, 26 14Z" fill="#15803d"/>
+        <path d="M10 34 C2 44, 4 56, 14 62 C18 50, 18 40, 10 34Z" fill="#16a34a"/>
+        <circle cx="24" cy="18" r="5" fill="#dc2626"/>
+        <circle cx="31" cy="22" r="4.5" fill="#ef4444"/>
+        <circle cx="22" cy="26" r="4.5" fill="#b91c1c"/>
+        <circle cx="23" cy="16.5" r="1.4" fill="#fecaca"/>
+        <g class="bauble-sway">
+          <line x1="56" y1="12" x2="56" y2="30" stroke="#fde047" stroke-width="1.6"/>
+          <rect x="52" y="29" width="8" height="4" rx="1" fill="#fbbf24"/>
+          <circle cx="56" cy="43" r="11" fill="#16a34a" stroke="#fde047" stroke-width="1.5"/>
+          <circle cx="52.5" cy="39" r="3" fill="#86efac" opacity="0.6"/>
+        </g>
+        <g>
+          <line x1="78" y1="12" x2="78" y2="23" stroke="#fde047" stroke-width="1.4"/>
+          <circle cx="78" cy="30" r="7" fill="#dc2626" stroke="#fde68a" stroke-width="1.3"/>
+        </g>
+      </svg>
       <form id="convertForm">
         <div style="display:flex; flex-direction:column; gap:16px;">
           <div class="dropzone" id="dropzone">
@@ -917,10 +1103,10 @@
             <div class="field">
               <label for="aspectSelect">Videó képarány</label>
               <select id="aspectSelect" name="aspect" class="input">
-                <option value="original" selected>Eredeti borító méret</option>
+                <option value="portrait" selected>9:16 TikTok / Reels (1080×1920, háttérmosással)</option>
                 <option value="square">1:1 Négyzet HD (1080×1080, háttérmosással)</option>
                 <option value="landscape">16:9 YouTube (1920×1080, háttérmosással)</option>
-                <option value="portrait">9:16 TikTok / Reels (1080×1920, háttérmosással)</option>
+                <option value="original">Eredeti borító méret</option>
               </select>
             </div>
 
@@ -1017,13 +1203,23 @@
             <input type="text" id="titleInput" name="title" class="input" placeholder="Automatikus (Suno dal címe)" />
           </div>
 
-          <div class="subtitle-panel">
+          <div class="subtitle-panel" id="titleOverlayPanel">
             <label class="toggle-row" for="enableTitleOverlayCheck">
               <div class="toggle-copy">
                 <span class="toggle-title">Zene címének beégetése a videóba</span>
                 <span class="toggle-desc">Külön kapcsoló: a videó tetején/közepén jeleníti meg a címet a háttérhez igazodó színnel</span>
               </div>
               <input type="checkbox" id="enableTitleOverlayCheck" class="switch" />
+            </label>
+          </div>
+
+          <div class="subtitle-panel" id="christmasFramePanel">
+            <label class="toggle-row" for="enableChristmasFrameCheck">
+              <div class="toggle-copy">
+                <span class="toggle-title">🎄 Karácsonyi díszkeret a videóba</span>
+                <span class="toggle-desc">Felső fenyőfüzért világító égőkkel, magyalbogyókat, piros-arany keretet és hópelyheket tesz a videóra</span>
+              </div>
+              <input type="checkbox" id="enableChristmasFrameCheck" class="switch" />
             </label>
           </div>
 
@@ -1046,7 +1242,7 @@
           </details>
 
           <button type="submit" id="submitBtn" class="btn-primary">
-            Konvertálás MP4 videóvá
+            🎁 Konvertálás MP4 videóvá
           </button>
         </div>
       </form>
@@ -1085,7 +1281,7 @@
   </main>
 
   <footer>
-    Készítette: <strong>Szaby</strong>
+    🎄 Készítette: <strong>Szaby</strong> ❄️
   </footer>
 
   <script type="module">
@@ -1242,7 +1438,7 @@
     liveSingingCheck.addEventListener("change", syncSubtitleUI);
     syncSubtitleUI();
 
-    const STRUCT_KW_RE = /\b(intro|outro|verse|chorus|pre-chorus|post-chorus|bridge|hook|refrain|interlude|instrumental|break|solo|drop|build|fade|end|spoken|whisper|bevezető|bevezeto|versszak|refrén|refren|előjáték|elojatek|közjáték|kozjatek|instrumentális|instrumentalis|szóló|szolo|finálé|finale|vége|vege|beszélve|beszelve|nevetve|ének|enek|női|noi|férfi|ferfi|kórus|korus)\b/i;
+    const STRUCT_KW_RE = /\b(intro|outro|verse|chorus|pre-chorus|post-chorus|pre|post|final|hook|bridge|refrain|interlude|instrumental|break|solo|drop|build|fade|end|spoken|whisper|rap|choir|vocal|vocals|voice|duet|harmony|ad-lib|adlib|pause|part|section|stanza|beat|bass|drum|drums|riff|tempo|crescendo|soft|softly|loud|slow|fast|bevezető|bevezeto|versszak|refrén|refren|előjáték|elojatek|közjáték|kozjatek|instrumentális|instrumentalis|szóló|szolo|finálé|finale|vége|vege|rész|resz|szakasz|beszélve|beszelve|nevetve|ének|enek|női|noi|férfi|ferfi|kórus|korus|halkan|hangosan|dob|basszus|szünet|szunet)\b/i;
 
     function extractCleanSungLines(rawText) {
       const lines = [];
@@ -1256,13 +1452,25 @@
         const brMatch = s.match(/^(?:[*_]{1,3}\s*)?\[([^\]]+)\](?:\s*[*_]{1,3})?$/);
         if (brMatch) {
           const inner = brMatch[1].trim();
-          if (mdBracket || STRUCT_KW_RE.test(inner) || inner.includes("–") || inner.includes("—")) {
+          if (
+            mdBracket ||
+            STRUCT_KW_RE.test(inner) ||
+            /[–—:,|/]/.test(inner) ||
+            (!inner.includes("!") && !inner.includes("?"))
+          ) {
             continue;
           }
           if (inner) lines.push(inner);
           continue;
         }
-        lines.push(s);
+        s = s.replace(/(?:[*_]{1,3}\s*)?\[([^\]]+)\](?:\s*[*_]{1,3})?/g, (_, inner) => {
+          const t = String(inner || "").trim();
+          if (!t || STRUCT_KW_RE.test(t) || /[–—:,|/]/.test(t) || (!t.includes("!") && !t.includes("?"))) {
+            return "";
+          }
+          return t;
+        }).replace(/\s+/g, " ").trim();
+        if (s) lines.push(s);
       }
       return lines;
     }
@@ -1434,10 +1642,12 @@
       videoOptionsRow.style.display = fmt === "audio" ? "none" : "grid";
       aspectSelect.parentElement.style.display = isVideo ? "flex" : "none";
       subtitlePanel.style.display = isVideo ? "flex" : "none";
-      const titleTogglePanel = document.getElementById("enableTitleOverlayCheck")?.closest(".subtitle-panel");
+      const titleTogglePanel = document.getElementById("titleOverlayPanel");
       if (titleTogglePanel) titleTogglePanel.style.display = isVideo ? "flex" : "none";
+      const xmasTogglePanel = document.getElementById("christmasFramePanel");
+      if (xmasTogglePanel) xmasTogglePanel.style.display = isVideo ? "flex" : "none";
       syncSubtitleUI();
-      submitBtn.textContent = fmt === "mp3" ? "Konvertálás MP3 zenévé" : (fmt === "audio" ? "Eredeti hang mentése" : "Konvertálás MP4 videóvá");
+      submitBtn.textContent = fmt === "mp3" ? "🎁 Konvertálás MP3 zenévé" : (fmt === "audio" ? "🎁 Eredeti hang mentése" : "🎁 Konvertálás MP4 videóvá");
     }
     outputFormat.addEventListener("change", syncFormatUI);
     syncFormatUI();
@@ -1509,6 +1719,7 @@
         lyricsInput.value = song.lyrics;
         lyricsStatus.textContent = "Suno szöveg betöltve (automatikus időzítés)";
       } else {
+        lyricsInput.value = "";
         lyricsStatus.textContent = "";
       }
     }
@@ -1527,14 +1738,15 @@
           body: JSON.stringify({ song_id: song.song_id, jwt: jwtInput.value.trim() }),
         });
         const data = await parseJsonSafe(res);
-        if (res.ok) {
-          song.lrc = data.lrc || "";
-          song.lyrics = data.lyrics || "";
-          song.has_synced_lyrics = !!data.has_synced_lyrics;
-          applySongLyrics(song);
-        } else {
-          lyricsStatus.textContent = "";
-        }
+          if (res.ok) {
+            song.lrc = data.lrc || "";
+            song.lyrics = data.lyrics || "";
+            song.has_synced_lyrics = !!data.has_synced_lyrics;
+            applySongLyrics(song);
+          } else {
+            lyricsInput.value = "";
+            lyricsStatus.textContent = "";
+          }
       } catch {
         lyricsStatus.textContent = "";
       }
@@ -1837,27 +2049,6 @@
       return ffmpeg;
     }
 
-    function buildWasmFilterArgs(aspect) {
-      const dims = {
-        square: [1080, 1080],
-        landscape: [1920, 1080],
-        portrait: [1080, 1920],
-      }[aspect];
-      if (dims) {
-        const [w, h] = dims;
-        const fc =
-          `[0:v]format=yuv420p,split=2[bg][fg];` +
-          `[bg]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=25:4[b];` +
-          `[fg]scale=${w}:${h}:force_original_aspect_ratio=decrease[f];` +
-          `[b][f]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]`;
-        return ["-filter_complex", fc, "-map", "[v]", "-map", "1:a"];
-      }
-      return [
-        "-vf",
-        "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
-      ];
-    }
-
     function showResultBlob(blob, filename, fmt) {
       if (resultBlobUrl) URL.revokeObjectURL(resultBlobUrl);
       resultBlobUrl = URL.createObjectURL(blob);
@@ -1906,8 +2097,9 @@
       let titleBase = customTitle || (song && song.title) || (localAudioFile && localAudioFile.name.replace(/\.[^.]+$/, "")) || "video";
       titleBase = sanitizeFilename(titleBase);
 
-      // Direct Suno MP4 fast path if requested (only when subtitles are off)
-      if (!localAudioFile && !localCoverFile && directMp4Check.checked && !enableSubtitlesCheck.checked && outFmt === "mp4" && aspect === "original" && song && song.video_url) {
+      const christmasFrameOn = !!document.getElementById("enableChristmasFrameCheck")?.checked;
+      // Direct Suno MP4 fast path if requested (only when overlays/subtitles are off)
+      if (!localAudioFile && !localCoverFile && directMp4Check.checked && !enableSubtitlesCheck.checked && !christmasFrameOn && outFmt === "mp4" && aspect === "original" && song && song.video_url) {
         try {
           setProgress(25, "Közvetlen Suno MP4 letöltése proxyn át...");
           const mp4Bytes = await fetchCdnViaProxy(song.video_url, (r) => setProgress(25 + r * 70, "MP4 letöltése..."));
@@ -1942,32 +2134,6 @@
         return;
       }
 
-      if (outFmt === "mp3") {
-        const ffmpeg = await ensureFFmpegWasm();
-        setProgress(60, "Konvertálás MP3 zenévé a böngészőben...");
-        const inAudioName = `input_audio.${audioExt}`;
-        const outMp3Name = "output.mp3";
-        await ffmpeg.writeFile(inAudioName, audioBytes);
-        const exitCode = await ffmpeg.exec([
-          "-i", inAudioName,
-          "-vn",
-          "-c:a", "libmp3lame",
-          "-b:a", bitrate,
-          outMp3Name,
-        ]);
-        if (exitCode !== 0) {
-          try { await ffmpeg.deleteFile(inAudioName); } catch {}
-          throw new Error(`MP3 konvertálási hiba (kód: ${exitCode})`);
-        }
-        const mp3Data = await ffmpeg.readFile(outMp3Name);
-        for (const fName of [inAudioName, outMp3Name]) {
-          try { await ffmpeg.deleteFile(fName); } catch {}
-        }
-        setProgress(100, "Kész! MP3 elkészítve.");
-        showResultBlob(new Blob([mp3Data], { type: "audio/mpeg" }), `${titleBase}.mp3`, "mp3");
-        return;
-      }
-
       let coverBytes = null;
       let coverExt = "png";
       if (localCoverFile) {
@@ -1982,6 +2148,83 @@
           coverBytes = null;
         }
       }
+
+      if (outFmt === "mp3") {
+        const ffmpeg = await ensureFFmpegWasm();
+        setProgress(60, "Konvertálás MP3 zenévé a böngészőben...");
+        const inAudioName = `input_audio.${audioExt}`;
+        const outMp3Name = "output.mp3";
+        const mp3Cleanup = [inAudioName, outMp3Name];
+        await ffmpeg.writeFile(inAudioName, audioBytes);
+
+        const metaArgs = ["-id3v2_version", "3", "-metadata", `title=${titleBase}`];
+        if (song && song.artist) {
+          metaArgs.push("-metadata", `artist=${song.artist}`);
+        }
+
+        let mp3Exit = 1;
+        if (coverBytes) {
+          try {
+            const cBlob = new Blob([coverBytes]);
+            const cUrl = URL.createObjectURL(cBlob);
+            const cImg = await new Promise((resolve, reject) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.onerror = reject;
+              im.src = cUrl;
+            });
+            URL.revokeObjectURL(cUrl);
+            const cCanvas = document.createElement("canvas");
+            const cw = Math.min(1000, cImg.naturalWidth || 1000);
+            const ch = Math.min(1000, cImg.naturalHeight || 1000);
+            cCanvas.width = cw;
+            cCanvas.height = ch;
+            cCanvas.getContext("2d").drawImage(cImg, 0, 0, cw, ch);
+            const jpgBlob = await new Promise((r) => cCanvas.toBlob(r, "image/jpeg", 0.9));
+            const jpgBytes = new Uint8Array(await jpgBlob.arrayBuffer());
+            await ffmpeg.writeFile("mp3_cover.jpg", jpgBytes);
+            mp3Cleanup.push("mp3_cover.jpg");
+            mp3Exit = await ffmpeg.exec([
+              "-i", inAudioName,
+              "-i", "mp3_cover.jpg",
+              "-map", "0:a",
+              "-map", "1:v",
+              "-c:v", "copy",
+              "-disposition:v", "attached_pic",
+              "-c:a", "libmp3lame",
+              "-b:a", bitrate,
+              ...metaArgs,
+              outMp3Name,
+            ]);
+          } catch {
+            mp3Exit = 1;
+          }
+        }
+        if (mp3Exit !== 0) {
+          mp3Exit = await ffmpeg.exec([
+            "-i", inAudioName,
+            "-vn",
+            "-c:a", "libmp3lame",
+            "-b:a", bitrate,
+            ...metaArgs,
+            outMp3Name,
+          ]);
+        }
+        if (mp3Exit !== 0) {
+          for (const fName of mp3Cleanup) {
+            try { await ffmpeg.deleteFile(fName); } catch {}
+          }
+          throw new Error(`MP3 konvertálási hiba (kód: ${mp3Exit})`);
+        }
+        const mp3Data = await ffmpeg.readFile(outMp3Name);
+        for (const fName of mp3Cleanup) {
+          try { await ffmpeg.deleteFile(fName); } catch {}
+        }
+        setProgress(100, "Kész! MP3 elkészítve.");
+        showResultBlob(new Blob([mp3Data], { type: "audio/mpeg" }), `${titleBase}.mp3`, "mp3");
+        return;
+      }
+
       if (!coverBytes) {
         coverBytes = await createFallbackCoverBytes();
         coverExt = "png";
@@ -2057,12 +2300,159 @@
 
       await ffmpeg.writeFile(inAudioName, audioBytes);
 
-      let exitCode = 1;
-      const titleOverlayOn = !!document.getElementById("enableTitleOverlayCheck")?.checked;
-      const displayTitle = customTitle || (song && song.title) || "";
-      if ((enableSubtitlesCheck.checked && subtitleTimelineLines.length) || (titleOverlayOn && displayTitle)) {
-        setProgress(52, enableSubtitlesCheck.checked ? "Feliratos képkockák renderelése..." : "Címes képkocka renderelése...");
-        const coverBlob = new Blob([coverBytes]);
+      function drawChristmasFrameOnCanvas(ctx, W, H) {
+        const minDim = Math.min(W, H);
+        const padOuter = Math.max(12, Math.round(minDim * 0.018));
+        const padInner = padOuter + Math.max(10, Math.round(minDim * 0.014));
+        const vig = ctx.createRadialGradient(W / 2, H / 2, minDim * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72);
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, "rgba(40, 8, 8, 0.36)");
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(185, 28, 28, 0.88)";
+        ctx.lineWidth = Math.max(5, Math.round(minDim * 0.007));
+        ctx.strokeRect(padOuter, padOuter, W - padOuter * 2, H - padOuter * 2);
+
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.88)";
+        ctx.lineWidth = Math.max(2, Math.round(minDim * 0.0032));
+        ctx.strokeRect(padInner, padInner, W - padInner * 2, H - padInner * 2);
+
+        // Top draped pine garland with glowing Christmas fairy lights
+        const swags = 3;
+        const steps = 48;
+        const xStart = padInner;
+        const xEnd = W - padInner;
+        const sag = Math.max(22, minDim * 0.042);
+        const yTop = padInner + 6;
+        const wirePts = [];
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const px = xStart + (xEnd - xStart) * u;
+          const swagU = (u * swags) % 1.0;
+          const py = yTop + Math.sin(swagU * Math.PI) * sag;
+          wirePts.push([px, py]);
+        }
+
+        ctx.strokeStyle = "rgba(20, 83, 45, 0.92)";
+        ctx.lineWidth = Math.max(3, minDim * 0.005);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        wirePts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.stroke();
+
+        const needleLen = Math.max(10, minDim * 0.016);
+        ctx.strokeStyle = "rgba(22, 101, 52, 0.78)";
+        ctx.lineWidth = Math.max(1.5, minDim * 0.0022);
+        for (let i = 1; i < wirePts.length; i += 2) {
+          const [px, py] = wirePts[i];
+          for (const ang of [-2.4, -1.9, -1.2, 1.2, 1.9, 2.4]) {
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + Math.cos(ang) * needleLen, py + Math.sin(ang) * needleLen * 0.7);
+            ctx.stroke();
+          }
+        }
+
+        const bulbCols = ["#ef4444", "#facc15", "#22c55e", "#7dd3fc"];
+        const bulbR = Math.max(5, minDim * 0.0085);
+        for (let i = 2; i < wirePts.length - 1; i += 3) {
+          const [px, py] = wirePts[i];
+          const col = bulbCols[Math.floor(i / 3) % bulbCols.length];
+          const halo = ctx.createRadialGradient(px, py + bulbR, 1, px, py + bulbR, bulbR * 3.4);
+          halo.addColorStop(0, col);
+          halo.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.save();
+          ctx.globalAlpha = 0.65;
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(px, py + bulbR, bulbR * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.fillStyle = "#475569";
+          ctx.fillRect(px - 2, py - 1, 4, 4);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.ellipse(px, py + bulbR + 2, bulbR * 0.85, bulbR * 1.15, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.75)";
+          ctx.beginPath();
+          ctx.arc(px - bulbR * 0.25, py + bulbR * 0.65, bulbR * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Corner holly leaves & red berries
+        const drawHolly = (cx, cy, flipX = 1) => {
+          const leafR = Math.max(14, minDim * 0.022);
+          for (const deg of [20, 68]) {
+            const ang = (deg * Math.PI) / 180;
+            ctx.fillStyle = "rgba(21, 128, 61, 0.92)";
+            ctx.strokeStyle = "rgba(134, 239, 172, 0.65)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + flipX * Math.cos(ang - 0.35) * leafR * 0.7, cy + Math.sin(ang - 0.35) * leafR * 0.7);
+            ctx.lineTo(cx + flipX * Math.cos(ang) * leafR, cy + Math.sin(ang) * leafR);
+            ctx.lineTo(cx + flipX * Math.cos(ang + 0.35) * leafR * 0.7, cy + Math.sin(ang + 0.35) * leafR * 0.7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          const br = Math.max(4, minDim * 0.0065);
+          for (const [bx, by] of [[0, 0], [flipX * br * 1.4, br * 0.5], [flipX * br * 0.5, br * 1.4]]) {
+            ctx.fillStyle = "#dc2626";
+            ctx.beginPath();
+            ctx.arc(cx + bx, cy + by, br, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        };
+        drawHolly(padInner + 10, padInner + 12, 1);
+        drawHolly(W - padInner - 10, padInner + 12, -1);
+
+        const drawSnowflake = (cx, cy, r, alpha) => {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+          ctx.lineWidth = Math.max(1.5, r * 0.14);
+          ctx.lineCap = "round";
+          for (let a = 0; a < 6; a++) {
+            ctx.rotate(Math.PI / 3);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, -r);
+            ctx.moveTo(0, -r * 0.55);
+            ctx.lineTo(-r * 0.25, -r * 0.78);
+            ctx.moveTo(0, -r * 0.55);
+            ctx.lineTo(r * 0.25, -r * 0.78);
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+
+        const cornerOff = padInner + Math.max(28, Math.round(minDim * 0.045));
+        const flakeR = Math.max(14, Math.round(minDim * 0.022));
+        drawSnowflake(cornerOff, H - cornerOff, flakeR, 0.82);
+        drawSnowflake(W - cornerOff, H - cornerOff, flakeR, 0.82);
+        drawSnowflake(cornerOff + flakeR * 1.6, padInner + flakeR * 2.4, flakeR * 0.72, 0.7);
+        drawSnowflake(W - cornerOff - flakeR * 1.6, padInner + flakeR * 2.4, flakeR * 0.72, 0.7);
+
+        for (let i = 0; i < 28; i++) {
+          const sx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+          const sy = ((Math.sin(i * 78.233) * 24634.6345) % 1 + 1) % 1;
+          if (sx > 0.14 && sx < 0.86 && sy > 0.14 && sy < 0.86) continue;
+          const sr = Math.max(2, minDim * (0.003 + (i % 4) * 0.0018));
+          ctx.fillStyle = i % 2 === 0 ? "rgba(253, 224, 71, 0.52)" : "rgba(255, 255, 255, 0.5)";
+          ctx.beginPath();
+          ctx.arc(sx * W, sy * H, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      async function buildPreparedCoverCanvas(bytes, outAspect, addChristmasFrame, addSubtitleScrim) {
+        const coverBlob = new Blob([bytes]);
         const coverUrl = URL.createObjectURL(coverBlob);
         const coverImg = await new Promise((resolve, reject) => {
           const im = new Image();
@@ -2072,35 +2462,78 @@
         });
         URL.revokeObjectURL(coverUrl);
 
-        let W = 1080, H = 1080;
-        if (aspect === "landscape") { W = 1280; H = 720; }
-        else if (aspect === "portrait") { W = 720; H = 1280; }
-        else if (aspect === "original" && coverImg.naturalWidth && coverImg.naturalHeight) {
+        let W = 720, H = 720;
+        if (outAspect === "landscape") { W = 1280; H = 720; }
+        else if (outAspect === "portrait") { W = 720; H = 1280; }
+        else if (outAspect === "original" && coverImg.naturalWidth && coverImg.naturalHeight) {
           const scale = Math.min(1, 1080 / Math.max(coverImg.naturalWidth, coverImg.naturalHeight));
           W = Math.max(320, (Math.round(coverImg.naturalWidth * scale) >> 1) << 1);
           H = Math.max(320, (Math.round(coverImg.naturalHeight * scale) >> 1) << 1);
         }
 
-        const baseCanvas = document.createElement("canvas");
-        baseCanvas.width = W;
-        baseCanvas.height = H;
-        const bCtx = baseCanvas.getContext("2d");
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const bCtx = canvas.getContext("2d");
         const imgAspect = (coverImg.naturalWidth || W) / (coverImg.naturalHeight || H);
         const boxAspect = W / H;
-        let dw = W, dh = H, dx = 0, dy = 0;
-        if (imgAspect > boxAspect) {
-          dw = H * imgAspect;
-          dx = (W - dw) / 2;
+
+        if (outAspect !== "original") {
+          // Draw blurred cover fill + centered foreground on GPU once (avoids slow per-frame WASM boxblur)
+          let bw = W, bh = H, bx = 0, by = 0;
+          if (imgAspect > boxAspect) {
+            bw = H * imgAspect;
+            bx = (W - bw) / 2;
+          } else {
+            bh = W / imgAspect;
+            by = (H - bh) / 2;
+          }
+          bCtx.save();
+          bCtx.filter = "blur(28px)";
+          bCtx.drawImage(coverImg, bx - 32, by - 32, bw + 64, bh + 64);
+          bCtx.restore();
+          bCtx.fillStyle = "rgba(0, 0, 0, 0.22)";
+          bCtx.fillRect(0, 0, W, H);
+
+          let fw = W, fh = H, fx = 0, fy = 0;
+          if (imgAspect > boxAspect) {
+            fh = W / imgAspect;
+            fy = (H - fh) / 2;
+          } else {
+            fw = H * imgAspect;
+            fx = (W - fw) / 2;
+          }
+          bCtx.drawImage(coverImg, fx, fy, fw, fh);
         } else {
-          dh = W / imgAspect;
-          dy = (H - dh) / 2;
+          bCtx.drawImage(coverImg, 0, 0, W, H);
         }
-        bCtx.drawImage(coverImg, dx, dy, dw, dh);
-        const grad = bCtx.createLinearGradient(0, H * 0.62, 0, H);
-        grad.addColorStop(0, "rgba(0,0,0,0)");
-        grad.addColorStop(1, "rgba(0,0,0,0.68)");
-        bCtx.fillStyle = grad;
-        bCtx.fillRect(0, H * 0.62, W, H * 0.38);
+
+        if (addSubtitleScrim) {
+          const grad = bCtx.createLinearGradient(0, H * 0.62, 0, H);
+          grad.addColorStop(0, "rgba(0,0,0,0)");
+          grad.addColorStop(1, "rgba(0,0,0,0.68)");
+          bCtx.fillStyle = grad;
+          bCtx.fillRect(0, H * 0.62, W, H * 0.38);
+        }
+        if (addChristmasFrame) {
+          drawChristmasFrameOnCanvas(bCtx, W, H);
+        }
+        return { canvas, W, H };
+      }
+
+      let exitCode = 1;
+      const titleOverlayOn = !!document.getElementById("enableTitleOverlayCheck")?.checked;
+      const displayTitle = customTitle || (song && song.title) || "";
+      const hasDynamicOverlay = (enableSubtitlesCheck.checked && subtitleTimelineLines.length) || (titleOverlayOn && displayTitle);
+      if (hasDynamicOverlay) {
+        setProgress(52, enableSubtitlesCheck.checked ? "Feliratos képkockák renderelése..." : "Címes képkocka renderelése...");
+        const { canvas: baseCanvas, W, H } = await buildPreparedCoverCanvas(
+          coverBytes,
+          aspect,
+          christmasFrameOn,
+          enableSubtitlesCheck.checked && subtitleTimelineLines.length > 0
+        );
+        const bCtx = baseCanvas.getContext("2d");
 
         let drawTitleOn = null;
         if (titleOverlayOn && displayTitle) {
@@ -2262,6 +2695,7 @@
           "-i", inAudioName,
           "-c:v", "libx264",
           "-preset", "ultrafast",
+          "-g", "150",
           "-pix_fmt", "yuv420p",
           "-vsync", "vfr",
           "-c:a", "aac",
@@ -2271,17 +2705,24 @@
           outMp4Name,
         ]);
       } else {
-        await ffmpeg.writeFile(inCoverName, coverBytes);
-        createdWasmFiles.push(inCoverName);
+        setProgress(54, "Borítókép előkészítése...");
+        const { canvas: prepCanvas } = await buildPreparedCoverCanvas(coverBytes, aspect, christmasFrameOn, false);
+        const prepBlob = await new Promise((r) => prepCanvas.toBlob(r, "image/jpeg", 0.92));
+        const prepBytes = new Uint8Array(await prepBlob.arrayBuffer());
+        const prepName = "prepared_cover.jpg";
+        await ffmpeg.writeFile(prepName, prepBytes);
+        createdWasmFiles.push(prepName);
         exitCode = await ffmpeg.exec([
           "-loop", "1",
           "-framerate", "1",
-          "-i", inCoverName,
+          "-i", prepName,
           "-i", inAudioName,
-          ...buildWasmFilterArgs(aspect),
+          "-vf", "setsar=1,format=yuv420p",
+          "-r", "1",
           "-c:v", "libx264",
           "-tune", "stillimage",
           "-preset", "ultrafast",
+          "-g", "300",
           "-c:a", "aac",
           "-b:a", bitrate,
           "-shortest",
@@ -2393,6 +2834,9 @@
       if (document.getElementById("enableTitleOverlayCheck")?.checked) {
         fd.append("enable_title_overlay", "1");
       }
+      if (document.getElementById("enableChristmasFrameCheck")?.checked) {
+        fd.append("enable_christmas_frame", "1");
+      }
       if (enableSubtitlesCheck.checked) {
         fd.append("enable_subtitles", "1");
         fd.append("subtitle_mode", getSelectedSubtitleMode());
@@ -2432,69 +2876,81 @@
       audioPreview.removeAttribute("src");
     });
 
-    const tabAudioBtn = document.getElementById("tabAudioBtn");
-    const tabVideoBtn = document.getElementById("tabVideoBtn");
-    const videoDownloadPanel = document.getElementById("videoDownloadPanel");
-    const videoUrlInput = document.getElementById("videoUrlInput");
-    const videoDownloadBtn = document.getElementById("videoDownloadBtn");
-
-    function switchModeTab(mode) {
-      const isVideo = mode === "video";
-      convertForm.style.display = isVideo ? "none" : "block";
-      videoDownloadPanel.style.display = isVideo ? "flex" : "none";
-      if (isVideo) {
-        tabVideoBtn.style.background = "linear-gradient(135deg,#6366f1,#8b5cf6)";
-        tabVideoBtn.style.color = "#fff";
-        tabVideoBtn.style.borderColor = "transparent";
-        tabAudioBtn.style.background = "";
-        tabAudioBtn.style.color = "";
-        tabAudioBtn.style.borderColor = "";
-      } else {
-        tabAudioBtn.style.background = "linear-gradient(135deg,#6366f1,#8b5cf6)";
-        tabAudioBtn.style.color = "#fff";
-        tabAudioBtn.style.borderColor = "transparent";
-        tabVideoBtn.style.background = "";
-        tabVideoBtn.style.color = "";
-        tabVideoBtn.style.borderColor = "";
+    // ---------- Christmas Fairy Lights & Snowfall FX ----------
+    const lightsEl = document.getElementById("christmasLights");
+    const snowCanvas = document.getElementById("snowCanvas");
+    const fxToggleBtn = document.getElementById("fxToggleBtn");
+    const bulbColors = ["red", "gold", "green", "ice"];
+    if (lightsEl) {
+      for (let i = 0; i < 24; i++) {
+        const b = document.createElement("span");
+        b.className = `light-bulb ${bulbColors[i % bulbColors.length]}`;
+        lightsEl.appendChild(b);
       }
-      errorBox.classList.remove("visible");
     }
 
-    tabAudioBtn.addEventListener("click", () => switchModeTab("audio"));
-    tabVideoBtn.addEventListener("click", () => switchModeTab("video"));
+    let fxEnabled = localStorage.getItem("szaby_xmas_fx") !== "0";
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches && localStorage.getItem("szaby_xmas_fx") === null) {
+      fxEnabled = false;
+    }
 
-    videoDownloadBtn.addEventListener("click", async () => {
-      errorBox.classList.remove("visible");
-      const url = (videoUrlInput.value || "").trim();
-      if (!url) {
-        showError("Adj meg egy videó linket!");
-        return;
+    let snowRaf = null;
+    function syncFxState() {
+      document.body.classList.toggle("no-festive-fx", !fxEnabled);
+      if (fxToggleBtn) {
+        fxToggleBtn.textContent = fxEnabled ? "❄️ Hóesés: Be" : "❄️ Hóesés: Ki";
       }
-      videoDownloadBtn.disabled = true;
-      resultBox.classList.remove("visible");
-      statusBox.classList.add("visible");
-      stageText.textContent = "Videó letöltés indítása...";
-      progressFill.style.width = "10%";
-      progressPct.textContent = "10%";
-      try {
-        const res = await fetch("/api/video/download", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url }),
-        });
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          throw new Error(data.error || "Hiba a videó letöltés indításakor.");
+      if (!fxEnabled && snowRaf) {
+        cancelAnimationFrame(snowRaf);
+        snowRaf = null;
+      } else if (fxEnabled && !snowRaf && snowCanvas) {
+        startSnowfall();
+      }
+    }
+
+    function startSnowfall() {
+      if (!snowCanvas || !fxEnabled) return;
+      const sCtx = snowCanvas.getContext("2d");
+      let w = (snowCanvas.width = window.innerWidth);
+      let h = (snowCanvas.height = window.innerHeight);
+      const flakes = Array.from({ length: 54 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 1.2 + Math.random() * 2.6,
+        vy: 0.45 + Math.random() * 0.95,
+        vx: -0.25 + Math.random() * 0.5,
+        a: 0.28 + Math.random() * 0.52,
+      }));
+      const onResize = () => {
+        w = snowCanvas.width = window.innerWidth;
+        h = snowCanvas.height = window.innerHeight;
+      };
+      window.addEventListener("resize", onResize, { passive: true });
+      const tick = () => {
+        if (!fxEnabled) return;
+        sCtx.clearRect(0, 0, w, h);
+        for (const f of flakes) {
+          f.y += f.vy;
+          f.x += f.vx + Math.sin(f.y * 0.012) * 0.25;
+          if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+          if (f.x > w + 6) f.x = -6;
+          if (f.x < -6) f.x = w + 6;
+          sCtx.fillStyle = `rgba(240, 249, 255, ${f.a})`;
+          sCtx.beginPath();
+          sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          sCtx.fill();
         }
-        currentJobId = data.job_id;
-        pollJob(data.job_id);
-      } catch (err) {
-        statusBox.classList.remove("visible");
-        showError(err.message || "Hiba történt.");
-      } finally {
-        videoDownloadBtn.disabled = false;
-      }
+        snowRaf = requestAnimationFrame(tick);
+      };
+      snowRaf = requestAnimationFrame(tick);
+    }
+
+    fxToggleBtn?.addEventListener("click", () => {
+      fxEnabled = !fxEnabled;
+      localStorage.setItem("szaby_xmas_fx", fxEnabled ? "1" : "0");
+      syncFxState();
     });
+    syncFxState();
   </script>
 </body>
 </html>

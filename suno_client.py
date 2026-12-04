@@ -82,9 +82,13 @@ def is_allowed_cdn_url(raw_url: str) -> bool:
     if parsed.scheme != "https" or parsed.username or parsed.password:
         return False
     host = (parsed.hostname or "").lower()
-    if not host or host in ("cloudfront.net", "suno.ai"):
+    if not host or host in ("cloudfront.net", "suno.ai", "suno.com"):
         return False
-    return host.endswith(".cloudfront.net") or host.endswith(".suno.ai")
+    return (
+        host.endswith(".cloudfront.net")
+        or host.endswith(".suno.ai")
+        or (host.startswith("cdn") and host.endswith(".suno.com"))
+    )
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -216,11 +220,31 @@ class _LibCryptoBackend:
     EVP_CTRL_GCM_SET_TAG = 0x11
 
     def __init__(self) -> None:
-        lib_name = ctypes.util.find_library("crypto") or "libcrypto.so.3"
-        try:
-            self._lib = ctypes.CDLL(lib_name)
-        except OSError:
-            self._lib = ctypes.CDLL("libcrypto.so")
+        import sys
+        from pathlib import Path
+
+        candidates: list[str] = []
+        found = ctypes.util.find_library("crypto")
+        if found:
+            candidates.append(found)
+        if sys.platform == "win32":
+            dll_dir = Path(sys.base_prefix) / "DLLs"
+            for pattern in ("libcrypto-3*.dll", "libcrypto-1_1*.dll"):
+                candidates.extend(str(p) for p in sorted(dll_dir.glob(pattern)))
+            candidates.extend(["libcrypto-3-x64.dll", "libcrypto-3.dll"])
+        else:
+            candidates.extend(["libcrypto.so.3", "libcrypto.so"])
+
+        self._lib = None
+        last_err: OSError | None = None
+        for cand in candidates:
+            try:
+                self._lib = ctypes.CDLL(cand)
+                break
+            except OSError as exc:
+                last_err = exc
+        if self._lib is None:
+            raise last_err or OSError("OpenSSL libcrypto library not found")
         lib = self._lib
         lib.EVP_CIPHER_CTX_new.restype = ctypes.c_void_p
         lib.EVP_CIPHER_CTX_free.argtypes = [ctypes.c_void_p]

@@ -12,18 +12,25 @@ BRACKET_LINE_RE = re.compile(r"^\s*(?:[*_]{1,3}\s*)?\[([^\]]+)\](?:\s*[*_]{1,3})
 MARKDOWN_BOLD_BRACKET_RE = re.compile(r"^\s*[*_]{1,3}\s*\[[^\]]+\]\s*[*_]{1,3}\s*$")
 STRUCTURAL_KEYWORD_RE = re.compile(
     r"\b("
-    r"intro|outro|verse|chorus|pre-chorus|post-chorus|bridge|hook|refrain|"
-    r"interlude|instrumental|break|solo|drop|build|fade|end|spoken|whisper|"
+    r"intro|outro|verse|chorus|pre-chorus|post-chorus|pre|post|final|hook|bridge|refrain|"
+    r"interlude|instrumental|break|solo|drop|build|buildup|fade|end|ending|coda|vamp|tag|"
+    r"spoken|whisper|whispered|narration|narrator|rap|rapping|chant|choir|chorale|gospel|"
+    r"vocal|vocals|voice|duet|harmony|harmonies|ad-lib|adlib|scream|laugh|gasp|sigh|breath|"
+    r"pause|silence|part|section|stanza|beat|bass|drum|drums|percussion|riff|melody|tempo|"
+    r"crescendo|diminuendo|soft|softly|loud|loudly|slow|slowly|fast|acappella|a capella|"
     r"bevezető|bevezeto|versszak|refrén|refren|előjáték|elojatek|közjáték|kozjatek|"
-    r"instrumentális|instrumentalis|szóló|szolo|finálé|finale|vége|vege|"
-    r"beszélve|beszelve|nevetve|ének|enek|női|noi|férfi|ferfi|kórus|korus"
+    r"instrumentális|instrumentalis|szóló|szolo|finálé|finale|vége|vege|rész|resz|szakasz|"
+    r"beszélve|beszelve|nevetve|suttogva|ének|enek|női|noi|férfi|ferfi|kórus|korus|"
+    r"halkan|hangosan|dob|basszus|szünet|szunet|taps|fütty|futty"
     r")\b",
     re.IGNORECASE,
 )
 INSTRUMENTAL_KEYWORD_RE = re.compile(
     r"\b("
-    r"instrumental|interlude|break|solo|sax|saxophone|violin|guitar|piano|synth|drop|"
-    r"instrumentális|instrumentalis|közjáték|kozjatek|szóló|szolo|szaxofon|hegedű|hegedu|gitár|gitar"
+    r"instrumental|interlude|break|solo|sax|saxophone|violin|guitar|piano|synth|organ|flute|"
+    r"trumpet|cello|strings|brass|drop|drum|drums|percussion|"
+    r"instrumentális|instrumentalis|közjáték|kozjatek|szóló|szolo|szaxofon|hegedű|hegedu|"
+    r"gitár|gitar|zongora|dob|szintetizátor|szintetizator"
     r")\b",
     re.IGNORECASE,
 )
@@ -80,12 +87,32 @@ def classify_bracket_line(raw_line: str) -> tuple[str, str]:
     if is_markdown_wrapped or STRUCTURAL_KEYWORD_RE.search(inner):
         return ("header", "")
 
-    # If it contains dash-separated style notes like "1. rész – vidáman", treat as header
-    if "–" in inner or "—" in inner:
+    # Style / direction separators inside brackets (e.g. "1. rész – vidáman", "Bridge: softly")
+    if any(sep in inner for sep in ("–", "—", ":", ",", "|", "/")):
+        return ("header", "")
+
+    # Block generic Suno metatags like [Pre-Hook], [Repeat], [Melodic] unless clearly a sung exclamation
+    if "!" not in inner and "?" not in inner:
         return ("header", "")
 
     # Sung ad-lib / shout inside brackets (e.g. "[Hajrááá! Ihaj! Csuhajja!]")
     return ("lyric", inner)
+
+
+INLINE_BRACKET_RE = re.compile(r"(?:[*_]{1,3}\s*)?\[([^\]]+)\](?:\s*[*_]{1,3})?")
+
+
+def _strip_inline_bracket_tags(text: str) -> str:
+    """Remove Suno [tag] headers inside a line while unwrapping sung [shout!] brackets."""
+
+    def _repl(match: re.Match[str]) -> str:
+        kind, cleaned = classify_bracket_line(match.group(0))
+        if kind == "lyric" and cleaned:
+            return cleaned
+        return ""
+
+    cleaned_line = INLINE_BRACKET_RE.sub(_repl, text)
+    return re.sub(r"\s+", " ", cleaned_line).strip()
 
 
 def clean_lyrics_text(raw_text: str) -> str:
@@ -100,7 +127,9 @@ def clean_lyrics_text(raw_text: str) -> str:
             if out and out[-1] != "":
                 out.append("")
         else:
-            out.append(text)
+            cleaned = _strip_inline_bracket_tags(text)
+            if cleaned:
+                out.append(cleaned)
     while out and out[-1] == "":
         out.pop()
     return "\n".join(out)
@@ -171,6 +200,8 @@ def group_aligned_words(raw_words: list[dict[str, Any]]) -> list[SubtitleLine]:
     lines: list[SubtitleLine] = []
     current_words: list[WordTiming] = []
     current_chars = 0
+    in_bracket = False
+    bracket_buf: list[str] = []
 
     def flush_line() -> None:
         nonlocal current_words, current_chars
@@ -193,18 +224,15 @@ def group_aligned_words(raw_words: list[dict[str, Any]]) -> list[SubtitleLine]:
                 continue
             if w_kind == "lyric":
                 w.text = w_clean
+            else:
+                w.text = _strip_inline_bracket_tags(w.text)
+                if not w.text:
+                    continue
             filtered.append(w)
 
         if filtered:
             joined = " ".join(w.text for w in filtered).strip()
-            has_open = "[" in joined
-            has_close = "]" in joined
-            if has_open and not has_close:
-                group_aligned_words._in_bracket = True  # type: ignore[attr-defined]
-            elif getattr(group_aligned_words, "_in_bracket", False):
-                if has_close:
-                    group_aligned_words._in_bracket = False  # type: ignore[attr-defined]
-            elif (
+            if (
                 joined
                 and not re.search(r"[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]", joined)
                 and re.search(
@@ -224,6 +252,59 @@ def group_aligned_words(raw_words: list[dict[str, Any]]) -> list[SubtitleLine]:
                 )
         current_words = []
         current_chars = 0
+
+    def push_word(text_val: str, w_start: float, w_end: float) -> None:
+        nonlocal current_chars, in_bracket
+        txt = _clean_word_text(text_val)
+        if not txt:
+            return
+        # Handle bracketed spans split across multiple tokens (e.g. "[Pre-" + "Chorus]")
+        if in_bracket:
+            if "]" in txt:
+                before, after = txt.split("]", 1)
+                bracket_buf.append(before)
+                full_tag = "[" + " ".join(p for p in bracket_buf if p).strip() + "]"
+                bracket_buf.clear()
+                in_bracket = False
+                b_kind, b_clean = classify_bracket_line(full_tag)
+                if b_kind == "lyric" and b_clean:
+                    for tok in b_clean.split():
+                        current_words.append(WordTiming(text=tok, start_s=w_start, end_s=w_end))
+                        current_chars += len(tok) + 1
+                if after.strip():
+                    push_word(after, w_start, w_end)
+            else:
+                bracket_buf.append(txt)
+            return
+
+        if "[" in txt:
+            txt = _strip_inline_bracket_tags(txt)
+            if "[" in txt and "]" not in txt:
+                prefix, rest = txt.split("[", 1)
+                if prefix.strip():
+                    push_word(prefix, w_start, w_end)
+                in_bracket = True
+                bracket_buf.clear()
+                if rest.strip():
+                    bracket_buf.append(rest.strip())
+                return
+            if not txt:
+                return
+
+        if txt.startswith("-") and current_words:
+            prev = current_words[-1]
+            prev.text = prev.text + txt
+            prev.end_s = max(prev.end_s, w_end)
+            current_chars += len(txt)
+            return
+
+        if current_words:
+            gap = w_start - current_words[-1].end_s
+            if gap > 1.1 or len(current_words) >= 8 or (current_chars + len(txt) > 42):
+                flush_line()
+
+        current_words.append(WordTiming(text=txt, start_s=w_start, end_s=w_end))
+        current_chars += len(txt) + 1
 
     for item in raw_words:
         if not isinstance(item, dict):
@@ -248,39 +329,14 @@ def group_aligned_words(raw_words: list[dict[str, Any]]) -> list[SubtitleLine]:
             for idx, part in enumerate(parts):
                 sub_start = start_s + (end_s - start_s) * (idx / len(parts))
                 sub_end = start_s + (end_s - start_s) * ((idx + 1) / len(parts))
-                if current_words and (sub_start - current_words[-1].end_s > 1.1):
-                    flush_line()
-                current_words.append(WordTiming(text=part, start_s=sub_start, end_s=sub_end))
-                current_chars += len(part) + 1
+                push_word(part, sub_start, sub_end)
                 if idx < len(parts) - 1:
                     flush_line()
             if raw_text.endswith("\n"):
                 flush_line()
             continue
 
-        word_text = _clean_word_text(parts[0])
-        if not word_text:
-            if has_newline:
-                flush_line()
-            continue
-
-        if word_text.startswith("-") and current_words:
-            prev = current_words[-1]
-            prev.text = prev.text + word_text
-            prev.end_s = max(prev.end_s, end_s)
-            current_chars += len(word_text)
-            if has_newline:
-                flush_line()
-            continue
-
-        if current_words:
-            gap = start_s - current_words[-1].end_s
-            if gap > 1.1 or len(current_words) >= 8 or (current_chars + len(word_text) > 42):
-                flush_line()
-
-        current_words.append(WordTiming(text=word_text, start_s=start_s, end_s=end_s))
-        current_chars += len(word_text) + 1
-
+        push_word(parts[0], start_s, end_s)
         if has_newline:
             flush_line()
 
@@ -300,10 +356,14 @@ def parse_lrc(text: str, total_duration: float | None = None) -> list[SubtitleLi
         ts_block, body = m.group(1), m.group(2).strip()
         if not body:
             continue
-        kind, cleaned_body = classify_bracket_line(body)
+        plain_body = re.sub(r"<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>", "", body).strip()
+        kind, _ = classify_bracket_line(plain_body)
         if kind in ("header", "instrumental", "blank"):
             continue
-        body = cleaned_body
+        if not LRC_WORD_TS_RE.search(body):
+            body = _strip_inline_bracket_tags(plain_body)
+            if not body:
+                continue
         for tm in LRC_TS_RE.finditer(ts_block):
             t_s = _parse_mmss(tm.group(1), tm.group(2), tm.group(3))
             entries.append((t_s, body))
@@ -327,6 +387,12 @@ def parse_lrc(text: str, total_duration: float | None = None) -> list[SubtitleLi
             words: list[WordTiming] = []
             for w_idx, wm in enumerate(word_matches):
                 w_text = _clean_word_text(wm.group(4))
+                if not w_text:
+                    continue
+                w_kind, w_clean = classify_bracket_line(w_text)
+                if w_kind in ("header", "instrumental", "blank"):
+                    continue
+                w_text = w_clean if w_kind == "lyric" else _strip_inline_bracket_tags(w_text)
                 if not w_text:
                     continue
                 w_start = _parse_mmss(wm.group(1), wm.group(2), wm.group(3))
@@ -374,6 +440,9 @@ def parse_srt(text: str) -> list[SubtitleLine]:
         kind, cleaned = classify_bracket_line(body)
         if kind in ("header", "instrumental", "blank") or not cleaned:
             continue
+        cleaned = _strip_inline_bracket_tags(cleaned)
+        if not cleaned:
+            continue
         words = _distribute_words_in_span(cleaned, start_s, end_s)
         if words:
             lines.append(SubtitleLine(start_s=start_s, end_s=end_s, words=words))
@@ -401,7 +470,9 @@ def distribute_plain_lyrics(
             if items and items[-1][0] == "lyric":
                 items.append(("gap", ""))
         elif cleaned:
-            items.append(("lyric", cleaned))
+            stripped = _strip_inline_bracket_tags(cleaned)
+            if stripped:
+                items.append(("lyric", stripped))
 
     while items and items[0][0] != "lyric":
         items.pop(0)
