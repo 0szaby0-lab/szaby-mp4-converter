@@ -2721,7 +2721,7 @@
             cycle: ["#fde047", "#fb7185", "#4ade80", "#7dd3fc"],
           },
         };
-        const subTheme = SUBTITLE_STYLE_THEMES[subtitleStyleSelect?.value || "christmas_gold"] || SUBTITLE_STYLE_THEMES.classic;
+        const subTheme = SUBTITLE_THEMES[subtitleStyleSelect?.value || "christmas_gold"] || SUBTITLE_THEMES.classic;
         let concatText = "";
         let blankName = null;
 
@@ -2777,7 +2777,7 @@
                   ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.14));
                   ctx.strokeStyle = subTheme.stroke;
                   ctx.strokeText(token, x, y);
-                  ctx.fillStyle = isActive || (subMode === "line" && subTheme !== SUBTITLE_STYLE_THEMES.classic) ? (subMode === "line" && subTheme.cycle ? subTheme.cycle[row[k].idx % subTheme.cycle.length] : activeCol) : subTheme.base;
+                  ctx.fillStyle = isActive || (subMode === "line" && subTheme !== SUBTITLE_THEMES.classic) ? (subMode === "line" && subTheme.cycle ? subTheme.cycle[row[k].idx % subTheme.cycle.length] : activeCol) : subTheme.base;
                   ctx.fillText(token, x, y);
                   x += ctx.measureText(token).width;
                 }
