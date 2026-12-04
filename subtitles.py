@@ -580,10 +580,76 @@ def _escape_ass(text: str) -> str:
     return text.replace("\\", r"\\").replace("{", r"\{").replace("}", r"\}")
 
 
+SUBTITLE_STYLE_THEMES: dict[str, dict[str, Any]] = {
+    "classic": {
+        "primary": "&H00FFFFFF",
+        "secondary_karaoke": "&H65FFFFFF",
+        "base": "&H00FFFFFF",
+        "active": "&H00FFD400",
+        "outline": "&H80000000",
+        "back": "&H60000000",
+        "next_color": "&H70CBD5E1",
+        "border": 2.5,
+    },
+    "christmas_gold": {
+        "primary": "&H0047E0FD",
+        "secondary_karaoke": "&H50EBFFFE",
+        "base": "&H00EBFFFE",
+        "active": "&H0047E0FD",
+        "outline": "&H201D1D7F",
+        "back": "&H700A0A45",
+        "next_color": "&H80A6E6FD",
+        "border": 3.2,
+    },
+    "christmas_candy": {
+        "primary": "&H004444EF",
+        "secondary_karaoke": "&H40FFFFFF",
+        "base": "&H00FFFFFF",
+        "active": "&H004444EF",
+        "outline": "&H2016450B",
+        "back": "&H7010230F",
+        "next_color": "&H80BBF7D0",
+        "border": 3.2,
+    },
+    "christmas_ice": {
+        "primary": "&H00F8BD38",
+        "secondary_karaoke": "&H45FFF9F0",
+        "base": "&H00FFF9F0",
+        "active": "&H00F8BD38",
+        "outline": "&H206E4A0C",
+        "back": "&H702D1907",
+        "next_color": "&H80FDE6BA",
+        "border": 3.2,
+    },
+    "christmas_pine": {
+        "primary": "&H0080DE4A",
+        "secondary_karaoke": "&H45C3F9FE",
+        "base": "&H00C3F9FE",
+        "active": "&H0080DE4A",
+        "outline": "&H20162E05",
+        "back": "&H70182806",
+        "next_color": "&H80A6E6FD",
+        "border": 3.2,
+    },
+    "christmas_neon": {
+        "primary": "&H0047E0FD",
+        "secondary_karaoke": "&H55FFFFFF",
+        "base": "&H00FFFFFF",
+        "active": "&H0047E0FD",
+        "active_cycle": ("&H0047E0FD", "&H008571FB", "&H0080DE4A", "&H00FCBD38"),
+        "outline": "&H20080808",
+        "back": "&H75140A08",
+        "next_color": "&H80E2E8F0",
+        "border": 3.4,
+    },
+}
+
+
 def build_ass_subtitles(
     lines: list[SubtitleLine],
     *,
     mode: str = "karaoke",
+    subtitle_style: str = "classic",
     width: int = 1080,
     height: int = 1080,
     title: str = "",
@@ -591,6 +657,7 @@ def build_ass_subtitles(
     title_outline_color: str = "&HB0000000",
 ) -> str:
     """Generate an ASS subtitle script in 'line', 'karaoke', or 'typewriter' mode."""
+    theme = SUBTITLE_STYLE_THEMES.get(subtitle_style, SUBTITLE_STYLE_THEMES["classic"])
     min_dim = min(width, height)
     font_size = max(34, int(round(min_dim * 0.052)))
     next_font_size = max(24, int(round(font_size * 0.68)))
@@ -599,8 +666,15 @@ def build_ass_subtitles(
     margin_v = max(72, int(round(height * 0.11)))
     margin_h = max(44, int(round(width * 0.055)))
 
-    primary_color = "&H00FFFFFF"
-    secondary_color = "&H65FFFFFF" if mode == "karaoke" else "&H00FFFFFF"
+    primary_color = theme["primary"]
+    secondary_color = theme["secondary_karaoke"] if mode == "karaoke" else theme["base"]
+    if mode == "line" and subtitle_style != "classic":
+        primary_color = theme["active"]
+    outline_color = theme["outline"]
+    back_color = theme["back"]
+    next_color = theme["next_color"]
+    border_w = theme["border"]
+    active_cycle: tuple[str, ...] | None = theme.get("active_cycle")
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -611,8 +685,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Main,Roboto,{font_size},{primary_color},{secondary_color},&H80000000,&H60000000,-1,0,0,0,100,100,0,0,1,2.5,2.5,2,{margin_h},{margin_h},{margin_v},1
-Style: NextLine,Roboto,{next_font_size},&H70CBD5E1,&H70CBD5E1,&H40080B14,&H60080B14,0,0,0,0,100,100,0,0,1,2,0,2,{margin_h},{margin_h},{max(22, margin_v - font_size - 6)},1
+Style: Main,Roboto,{font_size},{primary_color},{secondary_color},{outline_color},{back_color},-1,0,0,0,100,100,0,0,1,{border_w},2.5,2,{margin_h},{margin_h},{margin_v},1
+Style: NextLine,Roboto,{next_font_size},{next_color},{next_color},&H40080B14,&H60080B14,0,0,0,0,100,100,0,0,1,2,0,2,{margin_h},{margin_h},{max(22, margin_v - font_size - 6)},1
 Style: SongTitle,Roboto,{title_font_size},{title_color},{title_color},{title_outline_color},&H80000000,-1,0,0,0,100,100,1,0,1,4.0,3.0,8,{margin_h},{margin_h},{title_margin_v},1
 
 [Events]
@@ -632,14 +706,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         end_str = _format_ass_time(ln.end_s)
 
         if mode == "line":
-            text = " ".join(_escape_ass(w.text) for w in ln.words)
-            events.append(
-                f"Dialogue: 0,{start_str},{end_str},Main,,0,0,0,,{{\\fad(120,120)}}{text}"
-            )
+            if active_cycle:
+                colored_words = " ".join(
+                    f"{{\\c{active_cycle[(idx + w_i) % len(active_cycle)]}&}}{_escape_ass(w.text)}"
+                    for w_i, w in enumerate(ln.words)
+                )
+                events.append(
+                    f"Dialogue: 0,{start_str},{end_str},Main,,0,0,0,,{{\\fad(120,120)}}{colored_words}"
+                )
+            else:
+                text = " ".join(_escape_ass(w.text) for w in ln.words)
+                events.append(
+                    f"Dialogue: 0,{start_str},{end_str},Main,,0,0,0,,{{\\fad(120,120)}}{text}"
+                )
             continue
 
         if mode == "typewriter":
             words = ln.words
+            base_ass = theme["base"]
             for w_idx, w in enumerate(words):
                 slice_start = max(ln.start_s, w.start_s)
                 slice_end = (
@@ -649,12 +733,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 )
                 if slice_end <= slice_start:
                     continue
+                active_ass = (
+                    active_cycle[(idx + w_idx) % len(active_cycle)]
+                    if active_cycle
+                    else theme["active"]
+                )
                 prefix = " ".join(_escape_ass(words[k].text) for k in range(w_idx))
                 active = _escape_ass(w.text)
                 if prefix:
-                    rendered = f"{{\\c&HFFFFFF&}}{prefix} {{\\c&HFFD400&}}{active}"
+                    rendered = f"{{\\c{base_ass}&}}{prefix} {{\\c{active_ass}&}}{active}"
                 else:
-                    rendered = f"{{\\c&HFFD400&}}{active}"
+                    rendered = f"{{\\c{active_ass}&}}{active}"
                 events.append(
                     f"Dialogue: 0,{_format_ass_time(slice_start)},{_format_ass_time(slice_end)},Main,,0,0,0,,{rendered}"
                 )
@@ -662,12 +751,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         kf_parts: list[str] = []
         cursor = ln.start_s
-        for w in ln.words:
+        for w_idx, w in enumerate(ln.words):
             gap_cs = max(0, int(round((w.start_s - cursor) * 100)))
             if gap_cs > 0:
                 kf_parts.append(f"{{\\k{gap_cs}}}")
             dur_cs = max(8, int(round((w.end_s - max(cursor, w.start_s)) * 100)))
-            kf_parts.append(f"{{\\kf{dur_cs}}}{_escape_ass(w.text)} ")
+            color_tag = (
+                f"\\1c{active_cycle[(idx + w_idx) % len(active_cycle)]}&"
+                if active_cycle
+                else ""
+            )
+            kf_parts.append(f"{{{color_tag}\\kf{dur_cs}}}{_escape_ass(w.text)} ")
             cursor = max(cursor, w.end_s)
         karaoke_text = "".join(kf_parts).rstrip()
         upcoming: list[str] = []

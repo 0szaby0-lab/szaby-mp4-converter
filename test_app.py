@@ -625,6 +625,12 @@ class SubtitlesTests(unittest.TestCase):
                 )
                 self.assertTrue(out_mp4.exists())
                 self.assertGreater(out_mp4.stat().st_size, 2000)
+
+            for style_name in subtitles.SUBTITLE_STYLE_THEMES:
+                ass_txt = subtitles.build_ass_subtitles(
+                    lines, mode="karaoke", subtitle_style=style_name, width=720, height=1280
+                )
+                self.assertIn("Dialogue:", ass_txt)
         finally:
             import shutil
 

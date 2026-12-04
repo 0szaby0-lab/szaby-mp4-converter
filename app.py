@@ -77,6 +77,14 @@ ALLOWED_ASPECTS = {"original", "square", "landscape", "portrait"}
 ALLOWED_BITRATES = {"192k", "256k", "320k"}
 ALLOWED_OUTPUT_FORMATS = {"mp4", "mp3", "audio"}
 ALLOWED_SUBTITLE_MODES = {"karaoke", "typewriter", "line"}
+ALLOWED_SUBTITLE_STYLES = {
+    "classic",
+    "christmas_gold",
+    "christmas_candy",
+    "christmas_ice",
+    "christmas_pine",
+    "christmas_neon",
+}
 JOB_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 
 ASPECT_DIMENSIONS: dict[str, tuple[int, int]] = {
@@ -848,6 +856,7 @@ def run_job(
     prefer_direct_mp4: bool = False,
     enable_subtitles: bool = False,
     subtitle_mode: str = "karaoke",
+    subtitle_style: str = "classic",
     lyrics_text: str = "",
     subtitle_offset: float = 0.0,
     enable_title_overlay: bool = False,
@@ -1138,6 +1147,7 @@ def run_job(
                 ass_content = build_ass_subtitles(
                     subtitle_lines,
                     mode=subtitle_mode,
+                    subtitle_style=subtitle_style,
                     width=out_w,
                     height=out_h,
                     title=job.title if enable_title_overlay else "",
@@ -1153,6 +1163,7 @@ def run_job(
             ass_content = build_ass_subtitles(
                 [],
                 mode=subtitle_mode,
+                subtitle_style=subtitle_style,
                 width=out_w,
                 height=out_h,
                 title=job.title,
@@ -1478,6 +1489,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
     enable_title_overlay = (request.forms.get("enable_title_overlay") or "").strip() in ("1", "true", "on")
     enable_christmas_frame = (request.forms.get("enable_christmas_frame") or "").strip() in ("1", "true", "on")
     subtitle_mode = (request.forms.get("subtitle_mode") or "karaoke").strip().lower()
+    subtitle_style = (request.forms.get("subtitle_style") or "classic").strip().lower()
     lyrics_text = (request.forms.get("lyrics_text") or "").strip()
     try:
         subtitle_offset = max(-30.0, min(30.0, float(request.forms.get("subtitle_offset") or "0")))
@@ -1492,6 +1504,8 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
         output_format = "mp4"
     if subtitle_mode not in ALLOWED_SUBTITLE_MODES:
         subtitle_mode = "karaoke"
+    if subtitle_style not in ALLOWED_SUBTITLE_STYLES:
+        subtitle_style = "classic"
 
     audio_upload = request.files.get("audio")
     image_upload = request.files.get("image")
@@ -1564,6 +1578,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
             "enable_title_overlay": enable_title_overlay,
             "enable_christmas_frame": enable_christmas_frame,
             "subtitle_mode": subtitle_mode,
+            "subtitle_style": subtitle_style,
             "lyrics_text": lyrics_text,
             "subtitle_offset": subtitle_offset,
         },

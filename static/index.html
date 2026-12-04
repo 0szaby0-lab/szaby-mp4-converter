@@ -1156,6 +1156,18 @@
               </div>
 
               <div class="field">
+                <label for="subtitleStyleSelect">Felirat vizuális stílusa (karácsonyi &amp; klasszikus)</label>
+                <select id="subtitleStyleSelect" name="subtitle_style" class="input">
+                  <option value="christmas_gold" selected>🎄 Karácsonyi Arany &amp; Bíbor (ünnepi arany ragyogás)</option>
+                  <option value="christmas_candy">🎅 Mikulás Piros-Fehér (cukorpálca stílus)</option>
+                  <option value="christmas_ice">❄️ Téli Jégkristály (jeges kék-ezüst)</option>
+                  <option value="christmas_pine">🌲 Fenyőzöld &amp; Arany (kandallófény)</option>
+                  <option value="christmas_neon">✨ Ünnepi Fényfüzér (váltakozó színes szavak)</option>
+                  <option value="classic">Klasszikus (Fehér + Sárga kiemelés)</option>
+                </select>
+              </div>
+
+              <div class="field">
                 <div class="lyrics-hd">
                   <label for="lyricsInput">Dalszöveg / időzített LRC (üresen hagyva Sunóból automatikus)</label>
                   <span id="lyricsStatus" class="lyrics-status"></span>
@@ -1310,6 +1322,7 @@
     const liveSingingCheck = document.getElementById("liveSingingCheck");
     const liveStyleRow = document.getElementById("liveStyleRow");
     const liveStyleSelect = document.getElementById("liveStyleSelect");
+    const subtitleStyleSelect = document.getElementById("subtitleStyleSelect");
     const lyricsFileInput = document.getElementById("lyricsFileInput");
     const lyricsFileLabel = document.getElementById("lyricsFileLabel");
     const lyricsInput = document.getElementById("lyricsInput");
@@ -2618,6 +2631,57 @@
         const fontSize = Math.max(24, Math.round(W * 0.044));
         const lineHeight = Math.round(fontSize * 1.28);
         const maxTextW = W * 0.86;
+        const SUBTITLE_THEMES = {
+          classic: {
+            boxFill: "rgba(8, 10, 20, 0.62)",
+            boxBorder: null,
+            base: "#ffffff",
+            active: "#fde047",
+            stroke: "rgba(0, 0, 0, 0.92)",
+            cycle: null,
+          },
+          christmas_gold: {
+            boxFill: "rgba(69, 10, 10, 0.78)",
+            boxBorder: "rgba(253, 224, 71, 0.85)",
+            base: "#fffbeb",
+            active: "#fde047",
+            stroke: "rgba(92, 12, 12, 0.95)",
+            cycle: null,
+          },
+          christmas_candy: {
+            boxFill: "rgba(12, 34, 22, 0.80)",
+            boxBorder: "rgba(239, 68, 68, 0.88)",
+            base: "#ffffff",
+            active: "#f87171",
+            stroke: "rgba(8, 36, 18, 0.95)",
+            cycle: null,
+          },
+          christmas_ice: {
+            boxFill: "rgba(8, 28, 52, 0.78)",
+            boxBorder: "rgba(125, 211, 252, 0.85)",
+            base: "#f0f9ff",
+            active: "#38bdf8",
+            stroke: "rgba(12, 74, 110, 0.95)",
+            cycle: null,
+          },
+          christmas_pine: {
+            boxFill: "rgba(6, 38, 22, 0.82)",
+            boxBorder: "rgba(74, 222, 128, 0.75)",
+            base: "#fef9c3",
+            active: "#4ade80",
+            stroke: "rgba(5, 46, 22, 0.95)",
+            cycle: null,
+          },
+          christmas_neon: {
+            boxFill: "rgba(10, 14, 24, 0.80)",
+            boxBorder: "rgba(250, 204, 21, 0.75)",
+            base: "#ffffff",
+            active: "#fde047",
+            stroke: "rgba(0, 0, 0, 0.95)",
+            cycle: ["#fde047", "#fb7185", "#4ade80", "#7dd3fc"],
+          },
+        };
+        const subTheme = SUBTITLE_STYLE_THEMES[subtitleStyleSelect?.value || "christmas_gold"] || SUBTITLE_STYLE_THEMES.classic;
         let concatText = "";
         let blankName = null;
 
@@ -2650,10 +2714,15 @@
                 const ry = startY - lineHeight / 2 - boxPadY;
                 const rw = maxRowW + boxPadX * 2;
                 const rh = totalH + boxPadY * 2;
-                ctx.fillStyle = "rgba(8, 10, 20, 0.62)";
+                ctx.fillStyle = subTheme.boxFill;
                 ctx.beginPath();
                 ctx.roundRect(rx, ry, rw, rh, 14);
                 ctx.fill();
+                if (subTheme.boxBorder) {
+                  ctx.strokeStyle = subTheme.boxBorder;
+                  ctx.lineWidth = 2.5;
+                  ctx.stroke();
+                }
               }
 
               rows.forEach((row, rIdx) => {
@@ -2664,10 +2733,11 @@
                 for (let k = 0; k < row.length; k++) {
                   const token = row[k].text + (k < row.length - 1 ? " " : "");
                   const isActive = subMode === "karaoke" ? row[k].idx <= ev.activeWord : (subMode === "typewriter" && row[k].idx === ev.activeWord);
+                  const activeCol = subTheme.cycle ? subTheme.cycle[(ei + row[k].idx) % subTheme.cycle.length] : subTheme.active;
                   ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.14));
-                  ctx.strokeStyle = "rgba(0, 0, 0, 0.92)";
+                  ctx.strokeStyle = subTheme.stroke;
                   ctx.strokeText(token, x, y);
-                  ctx.fillStyle = isActive ? "#fde047" : "#ffffff";
+                  ctx.fillStyle = isActive || (subMode === "line" && subTheme !== SUBTITLE_STYLE_THEMES.classic) ? (subMode === "line" && subTheme.cycle ? subTheme.cycle[row[k].idx % subTheme.cycle.length] : activeCol) : subTheme.base;
                   ctx.fillText(token, x, y);
                   x += ctx.measureText(token).width;
                 }
@@ -2840,6 +2910,7 @@
       if (enableSubtitlesCheck.checked) {
         fd.append("enable_subtitles", "1");
         fd.append("subtitle_mode", getSelectedSubtitleMode());
+        fd.append("subtitle_style", subtitleStyleSelect?.value || "christmas_gold");
         fd.append("subtitle_offset", subtitleOffsetInput.value || "0");
         if (lyricsInput.value.trim()) fd.append("lyrics_text", lyricsInput.value.trim());
       }
