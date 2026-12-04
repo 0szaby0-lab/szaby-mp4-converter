@@ -631,6 +631,11 @@ class SubtitlesTests(unittest.TestCase):
                     lines, mode="karaoke", subtitle_style=style_name, width=720, height=1280
                 )
                 self.assertIn("Dialogue:", ass_txt)
+
+            for t_style in converter_app.ALLOWED_TITLE_STYLES:
+                fill, outline = converter_app.resolve_title_style_colors(t_style, cover_path)
+                self.assertTrue(fill.startswith("&H"))
+                self.assertTrue(outline.startswith("&H"))
         finally:
             import shutil
 

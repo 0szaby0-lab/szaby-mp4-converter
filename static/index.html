@@ -1219,10 +1219,21 @@
             <label class="toggle-row" for="enableTitleOverlayCheck">
               <div class="toggle-copy">
                 <span class="toggle-title">Zene címének beégetése a videóba</span>
-                <span class="toggle-desc">Külön kapcsoló: a videó tetején/közepén jeleníti meg a címet a háttérhez igazodó színnel</span>
+                <span class="toggle-desc">Külön kapcsoló: a videó tetején/közepén jeleníti meg a címet választott ünnepi vagy automatikus stílussal</span>
               </div>
               <input type="checkbox" id="enableTitleOverlayCheck" class="switch" />
             </label>
+            <div class="field" id="titleStyleBody" style="display:none; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+              <label for="titleStyleSelect">Cím vizuális stílusa (karácsonyi &amp; automatikus)</label>
+              <select id="titleStyleSelect" name="title_style" class="input">
+                <option value="christmas_gold" selected>🎄 Karácsonyi Arany &amp; Bíbor</option>
+                <option value="christmas_candy">🎅 Mikulás Piros-Fehér</option>
+                <option value="christmas_ice">❄️ Téli Jégkristály</option>
+                <option value="christmas_pine">🌲 Fenyőzöld &amp; Arany</option>
+                <option value="christmas_ruby">❤️ Rubinvörös &amp; Arany</option>
+                <option value="auto">Automatikus (háttérhez igazodó)</option>
+              </select>
+            </div>
           </div>
 
           <div class="subtitle-panel" id="christmasFramePanel">
@@ -1323,6 +1334,9 @@
     const liveStyleRow = document.getElementById("liveStyleRow");
     const liveStyleSelect = document.getElementById("liveStyleSelect");
     const subtitleStyleSelect = document.getElementById("subtitleStyleSelect");
+    const enableTitleOverlayCheck = document.getElementById("enableTitleOverlayCheck");
+    const titleStyleBody = document.getElementById("titleStyleBody");
+    const titleStyleSelect = document.getElementById("titleStyleSelect");
     const lyricsFileInput = document.getElementById("lyricsFileInput");
     const lyricsFileLabel = document.getElementById("lyricsFileLabel");
     const lyricsInput = document.getElementById("lyricsInput");
@@ -1449,6 +1463,13 @@
 
     enableSubtitlesCheck.addEventListener("change", syncSubtitleUI);
     liveSingingCheck.addEventListener("change", syncSubtitleUI);
+    function syncTitleStyleUI() {
+      if (titleStyleBody) {
+        titleStyleBody.style.display = enableTitleOverlayCheck?.checked ? "flex" : "none";
+      }
+    }
+    enableTitleOverlayCheck?.addEventListener("change", syncTitleStyleUI);
+    syncTitleStyleUI();
     syncSubtitleUI();
 
     const STRUCT_KW_RE = /\b(intro|outro|verse|chorus|pre-chorus|post-chorus|pre|post|final|hook|bridge|refrain|interlude|instrumental|break|solo|drop|build|fade|end|spoken|whisper|rap|choir|vocal|vocals|voice|duet|harmony|ad-lib|adlib|pause|part|section|stanza|beat|bass|drum|drums|riff|tempo|crescendo|soft|softly|loud|slow|fast|bevezető|bevezeto|versszak|refrén|refren|előjáték|elojatek|közjáték|kozjatek|instrumentális|instrumentalis|szóló|szolo|finálé|finale|vége|vege|rész|resz|szakasz|beszélve|beszelve|nevetve|ének|enek|női|noi|férfi|ferfi|kórus|korus|halkan|hangosan|dob|basszus|szünet|szunet)\b/i;
@@ -2550,26 +2571,41 @@
 
         let drawTitleOn = null;
         if (titleOverlayOn && displayTitle) {
-          const sx = Math.round(W * 0.2), sy = Math.round(H * 0.18);
-          const sw = Math.max(1, Math.round(W * 0.6)), sh = Math.max(1, Math.round(H * 0.18));
-          const px = bCtx.getImageData(sx, sy, sw, sh).data;
-          let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
-          for (let i = 0; i < px.length; i += 16) {
-            sumR += px[i];
-            sumG += px[i + 1];
-            sumB += px[i + 2];
-            cnt++;
-          }
-          const avgR = cnt ? Math.round(sumR / cnt) : 0;
-          const avgG = cnt ? Math.round(sumG / cnt) : 0;
-          const avgB = cnt ? Math.round(sumB / cnt) : 0;
-          const avgLuma = 0.299 * avgR + 0.587 * avgG + 0.114 * avgB;
+          const tStyle = titleStyleSelect?.value || "christmas_gold";
+          const TITLE_THEMES = {
+            christmas_gold: { fill: "#fde047", stroke: "rgba(127, 29, 29, 0.94)", glow: "rgba(250, 204, 21, 0.55)" },
+            christmas_candy: { fill: "#ffffff", stroke: "rgba(220, 38, 38, 0.95)", glow: "rgba(239, 68, 68, 0.5)" },
+            christmas_ice: { fill: "#bae6fd", stroke: "rgba(12, 74, 110, 0.95)", glow: "rgba(56, 189, 248, 0.55)" },
+            christmas_pine: { fill: "#fef08a", stroke: "rgba(20, 83, 45, 0.95)", glow: "rgba(74, 222, 128, 0.45)" },
+            christmas_ruby: { fill: "#ef4444", stroke: "rgba(250, 204, 21, 0.95)", glow: "rgba(239, 68, 68, 0.5)" },
+          };
           const tSize = Math.max(36, Math.round(Math.min(W, H) * 0.068));
-          const tStroke = avgLuma > 130 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
-          const cr = Math.min(255, Math.max(165, 255 - avgR + 50));
-          const cg = Math.min(255, Math.max(165, 255 - avgG + 50));
-          const cb = Math.min(255, Math.max(165, 255 - avgB + 50));
-          const tFill = avgLuma > 130 ? "#12151f" : `rgb(${cr},${cg},${cb})`;
+          let tFill, tStroke, tGlow = null;
+          if (TITLE_THEMES[tStyle]) {
+            tFill = TITLE_THEMES[tStyle].fill;
+            tStroke = TITLE_THEMES[tStyle].stroke;
+            tGlow = TITLE_THEMES[tStyle].glow;
+          } else {
+            const sx = Math.round(W * 0.2), sy = Math.round(H * 0.18);
+            const sw = Math.max(1, Math.round(W * 0.6)), sh = Math.max(1, Math.round(H * 0.18));
+            const px = bCtx.getImageData(sx, sy, sw, sh).data;
+            let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+            for (let i = 0; i < px.length; i += 16) {
+              sumR += px[i];
+              sumG += px[i + 1];
+              sumB += px[i + 2];
+              cnt++;
+            }
+            const avgR = cnt ? Math.round(sumR / cnt) : 0;
+            const avgG = cnt ? Math.round(sumG / cnt) : 0;
+            const avgB = cnt ? Math.round(sumB / cnt) : 0;
+            const avgLuma = 0.299 * avgR + 0.587 * avgG + 0.114 * avgB;
+            tStroke = avgLuma > 130 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
+            const cr = Math.min(255, Math.max(165, 255 - avgR + 50));
+            const cg = Math.min(255, Math.max(165, 255 - avgG + 50));
+            const cb = Math.min(255, Math.max(165, 255 - avgB + 50));
+            tFill = avgLuma > 130 ? "#12151f" : `rgb(${cr},${cg},${cb})`;
+          }
           drawTitleOn = (targetCtx, alpha) => {
             if (alpha <= 0.01) return;
             targetCtx.save();
@@ -2580,6 +2616,10 @@
             targetCtx.lineWidth = Math.max(5, Math.round(tSize * 0.16));
             targetCtx.strokeStyle = tStroke;
             targetCtx.fillStyle = tFill;
+            if (tGlow) {
+              targetCtx.shadowColor = tGlow;
+              targetCtx.shadowBlur = Math.round(tSize * 0.35);
+            }
             targetCtx.strokeText(displayTitle, W / 2, H * 0.24, W * 0.88);
             targetCtx.fillText(displayTitle, W / 2, H * 0.24, W * 0.88);
             targetCtx.restore();
@@ -2903,6 +2943,7 @@
       if (directMp4Check.checked) fd.append("prefer_direct_mp4", "1");
       if (document.getElementById("enableTitleOverlayCheck")?.checked) {
         fd.append("enable_title_overlay", "1");
+        fd.append("title_style", titleStyleSelect?.value || "christmas_gold");
       }
       if (document.getElementById("enableChristmasFrameCheck")?.checked) {
         fd.append("enable_christmas_frame", "1");

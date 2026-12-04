@@ -85,6 +85,14 @@ ALLOWED_SUBTITLE_STYLES = {
     "christmas_pine",
     "christmas_neon",
 }
+ALLOWED_TITLE_STYLES = {
+    "auto",
+    "christmas_gold",
+    "christmas_candy",
+    "christmas_ice",
+    "christmas_pine",
+    "christmas_ruby",
+}
 JOB_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 
 ASPECT_DIMENSIONS: dict[str, tuple[int, int]] = {
@@ -840,6 +848,24 @@ def probe_cover_title_colors(cover_path: Path | None) -> tuple[str, str]:
     return ("&H00FFFFFF", "&HB0000000")
 
 
+TITLE_STYLE_ASS_COLORS: dict[str, tuple[str, str]] = {
+    "christmas_gold": ("&H0047E0FD", "&H201D1D7F"),
+    "christmas_candy": ("&H00FFFFFF", "&H202626DC"),
+    "christmas_ice": ("&H00FDE6BA", "&H206E4A0C"),
+    "christmas_pine": ("&H008AF0FE", "&H202D5314"),
+    "christmas_ruby": ("&H004444EF", "&H2015CCFA"),
+}
+
+
+def resolve_title_style_colors(
+    title_style: str, cover_path: Path | None
+) -> tuple[str, str]:
+    """Return ASS BGR (fill, outline) colors for selected title style or adaptive auto."""
+    if title_style in TITLE_STYLE_ASS_COLORS:
+        return TITLE_STYLE_ASS_COLORS[title_style]
+    return probe_cover_title_colors(cover_path)
+
+
 def run_job(
     job: Job,
     tmp_dir: Path,
@@ -860,6 +886,7 @@ def run_job(
     lyrics_text: str = "",
     subtitle_offset: float = 0.0,
     enable_title_overlay: bool = False,
+    title_style: str = "auto",
     enable_christmas_frame: bool = False,
 ) -> None:
     try:
@@ -1143,7 +1170,7 @@ def run_job(
                 out_w, out_h = probe_cover_output_size(cover_file, aspect)
                 t_col, t_out = ("&H00FFFFFF", "&HB0000000")
                 if enable_title_overlay:
-                    t_col, t_out = probe_cover_title_colors(cover_file)
+                    t_col, t_out = resolve_title_style_colors(title_style, cover_file)
                 ass_content = build_ass_subtitles(
                     subtitle_lines,
                     mode=subtitle_mode,
@@ -1159,7 +1186,7 @@ def run_job(
 
         if enable_title_overlay and not enable_subtitles and job.title:
             out_w, out_h = probe_cover_output_size(cover_file, aspect)
-            t_col, t_out = probe_cover_title_colors(cover_file)
+            t_col, t_out = resolve_title_style_colors(title_style, cover_file)
             ass_content = build_ass_subtitles(
                 [],
                 mode=subtitle_mode,
@@ -1487,6 +1514,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
     prefer_direct_mp4 = (request.forms.get("prefer_direct_mp4") or "").strip() in ("1", "true", "on")
     enable_subtitles = (request.forms.get("enable_subtitles") or "").strip() in ("1", "true", "on")
     enable_title_overlay = (request.forms.get("enable_title_overlay") or "").strip() in ("1", "true", "on")
+    title_style = (request.forms.get("title_style") or "auto").strip().lower()
     enable_christmas_frame = (request.forms.get("enable_christmas_frame") or "").strip() in ("1", "true", "on")
     subtitle_mode = (request.forms.get("subtitle_mode") or "karaoke").strip().lower()
     subtitle_style = (request.forms.get("subtitle_style") or "classic").strip().lower()
@@ -1506,6 +1534,8 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
         subtitle_mode = "karaoke"
     if subtitle_style not in ALLOWED_SUBTITLE_STYLES:
         subtitle_style = "classic"
+    if title_style not in ALLOWED_TITLE_STYLES:
+        title_style = "auto"
 
     audio_upload = request.files.get("audio")
     image_upload = request.files.get("image")
@@ -1576,6 +1606,7 @@ def api_convert() -> dict[str, Any] | HTTPResponse:
             "prefer_direct_mp4": prefer_direct_mp4,
             "enable_subtitles": enable_subtitles,
             "enable_title_overlay": enable_title_overlay,
+            "title_style": title_style,
             "enable_christmas_frame": enable_christmas_frame,
             "subtitle_mode": subtitle_mode,
             "subtitle_style": subtitle_style,
