@@ -226,6 +226,33 @@ class ConverterPipelineTests(unittest.TestCase):
                 )
                 self.assertTrue(out_mp4.exists())
                 self.assertGreater(out_mp4.stat().st_size, 1000)
+
+            long_wav = tmp_dir / "long_tone.wav"
+            subprocess.run(
+                ["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=6.5", str(long_wav)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            long_mp4 = tmp_dir / "out_long_portrait.mp4"
+            long_job = converter_app.Job(id="testlong0001")
+            converter_app.convert_to_mp4(
+                long_job,
+                long_wav,
+                cover_path,
+                long_mp4,
+                6.5,
+                aspect="portrait",
+                bitrate="192k",
+            )
+            self.assertTrue(long_mp4.exists())
+            self.assertFalse((tmp_dir / f"{long_job.id}_chunk.mp4").exists())
+            info_proc = subprocess.run(
+                ["ffmpeg", "-i", str(long_mp4)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertIn("10 fps", info_proc.stderr)
         finally:
             import shutil
 

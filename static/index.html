@@ -2603,76 +2603,102 @@
         return { canvas, W, H };
       }
 
+      let probedAudioCodec = "";
+      const onProbeLog = ({ message }) => {
+        const m = String(message || "").match(/Audio:\s*([a-zA-Z0-9_]+)/i);
+        if (m) probedAudioCodec = m[1].toLowerCase();
+      };
+      ffmpeg.on("log", onProbeLog);
+      try {
+        await ffmpeg.exec(["-i", inAudioName]);
+      } catch {}
+      ffmpeg.off("log", onProbeLog);
+
+      const canCopyAudio = probedAudioCodec === "aac" && ["m4a", "mp4", "aac"].includes(audioExt);
+      const fastAudioArgs = canCopyAudio ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", bitrate];
+      const safeAudioArgs = ["-c:a", "aac", "-b:a", bitrate];
+
+      async function execWithAudioFallback(buildArgs) {
+        let rc = await ffmpeg.exec(buildArgs(fastAudioArgs));
+        if (rc !== 0 && canCopyAudio) {
+          try { await ffmpeg.deleteFile(outMp4Name); } catch {}
+          rc = await ffmpeg.exec(buildArgs(safeAudioArgs));
+        }
+        return rc;
+      }
+
+      function createTitleDrawer(sampleCtx, W, H, text, tStyle) {
+        if (!text) return null;
+        const TITLE_THEMES = {
+          christmas_gold: { fill: "#fde047", stroke: "rgba(127, 29, 29, 0.94)", glow: "rgba(250, 204, 21, 0.55)" },
+          christmas_candy: { fill: "#ffffff", stroke: "rgba(220, 38, 38, 0.95)", glow: "rgba(239, 68, 68, 0.5)" },
+          christmas_ice: { fill: "#bae6fd", stroke: "rgba(12, 74, 110, 0.95)", glow: "rgba(56, 189, 248, 0.55)" },
+          christmas_pine: { fill: "#fef08a", stroke: "rgba(20, 83, 45, 0.95)", glow: "rgba(74, 222, 128, 0.45)" },
+          christmas_ruby: { fill: "#ef4444", stroke: "rgba(250, 204, 21, 0.95)", glow: "rgba(239, 68, 68, 0.5)" },
+        };
+        const tSize = Math.max(36, Math.round(Math.min(W, H) * 0.068));
+        let tFill, tStroke, tGlow = null;
+        if (TITLE_THEMES[tStyle]) {
+          tFill = TITLE_THEMES[tStyle].fill;
+          tStroke = TITLE_THEMES[tStyle].stroke;
+          tGlow = TITLE_THEMES[tStyle].glow;
+        } else {
+          const sx = Math.round(W * 0.2), sy = Math.round(H * 0.18);
+          const sw = Math.max(1, Math.round(W * 0.6)), sh = Math.max(1, Math.round(H * 0.18));
+          const px = sampleCtx.getImageData(sx, sy, sw, sh).data;
+          let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+          for (let i = 0; i < px.length; i += 16) {
+            sumR += px[i];
+            sumG += px[i + 1];
+            sumB += px[i + 2];
+            cnt++;
+          }
+          const avgR = cnt ? Math.round(sumR / cnt) : 0;
+          const avgG = cnt ? Math.round(sumG / cnt) : 0;
+          const avgB = cnt ? Math.round(sumB / cnt) : 0;
+          const avgLuma = 0.299 * avgR + 0.587 * avgG + 0.114 * avgB;
+          tStroke = avgLuma > 130 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
+          const cr = Math.min(255, Math.max(165, 255 - avgR + 50));
+          const cg = Math.min(255, Math.max(165, 255 - avgG + 50));
+          const cb = Math.min(255, Math.max(165, 255 - avgB + 50));
+          tFill = avgLuma > 130 ? "#12151f" : `rgb(${cr},${cg},${cb})`;
+        }
+        return (targetCtx, alpha = 1.0) => {
+          if (alpha <= 0.01) return;
+          targetCtx.save();
+          targetCtx.globalAlpha = alpha;
+          targetCtx.font = `800 ${tSize}px "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif`;
+          targetCtx.textAlign = "center";
+          targetCtx.textBaseline = "middle";
+          targetCtx.lineWidth = Math.max(5, Math.round(tSize * 0.16));
+          targetCtx.strokeStyle = tStroke;
+          targetCtx.fillStyle = tFill;
+          if (tGlow) {
+            targetCtx.shadowColor = tGlow;
+            targetCtx.shadowBlur = Math.round(tSize * 0.35);
+          }
+          targetCtx.strokeText(text, W / 2, H * 0.24, W * 0.88);
+          targetCtx.fillText(text, W / 2, H * 0.24, W * 0.88);
+          targetCtx.restore();
+        };
+      }
+
       let exitCode = 1;
       const titleOverlayOn = !!document.getElementById("enableTitleOverlayCheck")?.checked;
       const displayTitle = customTitle || (song && song.title) || "";
-      const hasDynamicOverlay = (enableSubtitlesCheck.checked && subtitleTimelineLines.length) || (titleOverlayOn && displayTitle);
-      if (hasDynamicOverlay) {
-        setProgress(52, enableSubtitlesCheck.checked ? "Feliratos képkockák renderelése..." : "Címes képkocka renderelése...");
+      const hasSubtitles = enableSubtitlesCheck.checked && subtitleTimelineLines.length > 0;
+      if (hasSubtitles) {
+        setProgress(52, "Feliratos képkockák renderelése...");
         const { canvas: baseCanvas, W, H } = await buildPreparedCoverCanvas(
           coverBytes,
           aspect,
           christmasFrameOn,
-          enableSubtitlesCheck.checked && subtitleTimelineLines.length > 0
+          true
         );
         const bCtx = baseCanvas.getContext("2d");
-
-        let drawTitleOn = null;
-        if (titleOverlayOn && displayTitle) {
-          const tStyle = titleStyleSelect?.value || "christmas_gold";
-          const TITLE_THEMES = {
-            christmas_gold: { fill: "#fde047", stroke: "rgba(127, 29, 29, 0.94)", glow: "rgba(250, 204, 21, 0.55)" },
-            christmas_candy: { fill: "#ffffff", stroke: "rgba(220, 38, 38, 0.95)", glow: "rgba(239, 68, 68, 0.5)" },
-            christmas_ice: { fill: "#bae6fd", stroke: "rgba(12, 74, 110, 0.95)", glow: "rgba(56, 189, 248, 0.55)" },
-            christmas_pine: { fill: "#fef08a", stroke: "rgba(20, 83, 45, 0.95)", glow: "rgba(74, 222, 128, 0.45)" },
-            christmas_ruby: { fill: "#ef4444", stroke: "rgba(250, 204, 21, 0.95)", glow: "rgba(239, 68, 68, 0.5)" },
-          };
-          const tSize = Math.max(36, Math.round(Math.min(W, H) * 0.068));
-          let tFill, tStroke, tGlow = null;
-          if (TITLE_THEMES[tStyle]) {
-            tFill = TITLE_THEMES[tStyle].fill;
-            tStroke = TITLE_THEMES[tStyle].stroke;
-            tGlow = TITLE_THEMES[tStyle].glow;
-          } else {
-            const sx = Math.round(W * 0.2), sy = Math.round(H * 0.18);
-            const sw = Math.max(1, Math.round(W * 0.6)), sh = Math.max(1, Math.round(H * 0.18));
-            const px = bCtx.getImageData(sx, sy, sw, sh).data;
-            let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
-            for (let i = 0; i < px.length; i += 16) {
-              sumR += px[i];
-              sumG += px[i + 1];
-              sumB += px[i + 2];
-              cnt++;
-            }
-            const avgR = cnt ? Math.round(sumR / cnt) : 0;
-            const avgG = cnt ? Math.round(sumG / cnt) : 0;
-            const avgB = cnt ? Math.round(sumB / cnt) : 0;
-            const avgLuma = 0.299 * avgR + 0.587 * avgG + 0.114 * avgB;
-            tStroke = avgLuma > 130 ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.85)";
-            const cr = Math.min(255, Math.max(165, 255 - avgR + 50));
-            const cg = Math.min(255, Math.max(165, 255 - avgG + 50));
-            const cb = Math.min(255, Math.max(165, 255 - avgB + 50));
-            tFill = avgLuma > 130 ? "#12151f" : `rgb(${cr},${cg},${cb})`;
-          }
-          drawTitleOn = (targetCtx, alpha) => {
-            if (alpha <= 0.01) return;
-            targetCtx.save();
-            targetCtx.globalAlpha = alpha;
-            targetCtx.font = `800 ${tSize}px "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif`;
-            targetCtx.textAlign = "center";
-            targetCtx.textBaseline = "middle";
-            targetCtx.lineWidth = Math.max(5, Math.round(tSize * 0.16));
-            targetCtx.strokeStyle = tStroke;
-            targetCtx.fillStyle = tFill;
-            if (tGlow) {
-              targetCtx.shadowColor = tGlow;
-              targetCtx.shadowBlur = Math.round(tSize * 0.35);
-            }
-            targetCtx.strokeText(displayTitle, W / 2, H * 0.24, W * 0.88);
-            targetCtx.fillText(displayTitle, W / 2, H * 0.24, W * 0.88);
-            targetCtx.restore();
-          };
-        }
+        const drawTitleOn = titleOverlayOn && displayTitle
+          ? createTitleDrawer(bCtx, W, H, displayTitle, titleStyleSelect?.value || "christmas_gold")
+          : null;
 
         const workCanvas = document.createElement("canvas");
         workCanvas.width = W;
@@ -2846,7 +2872,7 @@
         createdWasmFiles.push("slides.txt");
 
         setProgress(68, "MP4 kódolása felirattal...");
-        exitCode = await ffmpeg.exec([
+        exitCode = await execWithAudioFallback((aArgs) => [
           "-f", "concat",
           "-safe", "0",
           "-i", "slides.txt",
@@ -2860,40 +2886,82 @@
           "-crf", "26",
           "-g", "50",
           "-sc_threshold", "0",
-          "-c:a", "aac",
-          "-b:a", bitrate,
+          ...aArgs,
           "-shortest",
           "-movflags", "+faststart",
           outMp4Name,
         ]);
       } else {
         setProgress(54, "Borítókép előkészítése...");
-        const { canvas: prepCanvas } = await buildPreparedCoverCanvas(coverBytes, aspect, christmasFrameOn, false);
+        const { canvas: prepCanvas, W, H } = await buildPreparedCoverCanvas(coverBytes, aspect, christmasFrameOn, false);
+        const pCtx = prepCanvas.getContext("2d");
+        if (titleOverlayOn && displayTitle) {
+          const drawStaticTitle = createTitleDrawer(pCtx, W, H, displayTitle, titleStyleSelect?.value || "christmas_gold");
+          if (drawStaticTitle) drawStaticTitle(pCtx, 1.0);
+        }
         const prepBlob = await new Promise((r) => prepCanvas.toBlob(r, "image/jpeg", 0.92));
         const prepBytes = new Uint8Array(await prepBlob.arrayBuffer());
         const prepName = "prepared_cover.jpg";
+        const chunkName = "chunk_5s.mp4";
         await ffmpeg.writeFile(prepName, prepBytes);
         createdWasmFiles.push(prepName);
-        exitCode = await ffmpeg.exec([
+
+        setProgress(66, "Gyors videósáv építése (10 fps CFR)...");
+        const chunkExit = await ffmpeg.exec([
           "-loop", "1",
           "-framerate", "10",
           "-i", prepName,
-          "-i", inAudioName,
+          "-frames:v", "50",
           "-vf", "setsar=1,format=yuv420p",
           "-r", "10",
           "-vsync", "cfr",
           "-c:v", "libx264",
           "-tune", "stillimage",
-          "-preset", "ultrafast",
-          "-crf", "26",
+          "-preset", "veryfast",
+          "-crf", "24",
           "-g", "50",
           "-sc_threshold", "0",
-          "-c:a", "aac",
-          "-b:a", bitrate,
-          "-shortest",
-          "-movflags", "+faststart",
-          outMp4Name,
+          "-an",
+          chunkName,
         ]);
+        if (chunkExit === 0) {
+          createdWasmFiles.push(chunkName);
+          setProgress(82, "MP4 összefűzése...");
+          exitCode = await execWithAudioFallback((aArgs) => [
+            "-stream_loop", "-1",
+            "-i", chunkName,
+            "-i", inAudioName,
+            "-map", "0:v",
+            "-map", "1:a",
+            "-c:v", "copy",
+            ...aArgs,
+            "-shortest",
+            "-movflags", "+faststart",
+            outMp4Name,
+          ]);
+        }
+        if (exitCode !== 0) {
+          try { await ffmpeg.deleteFile(outMp4Name); } catch {}
+          exitCode = await execWithAudioFallback((aArgs) => [
+            "-loop", "1",
+            "-framerate", "10",
+            "-i", prepName,
+            "-i", inAudioName,
+            "-vf", "setsar=1,format=yuv420p",
+            "-r", "10",
+            "-vsync", "cfr",
+            "-c:v", "libx264",
+            "-tune", "stillimage",
+            "-preset", "ultrafast",
+            "-crf", "26",
+            "-g", "50",
+            "-sc_threshold", "0",
+            ...aArgs,
+            "-shortest",
+            "-movflags", "+faststart",
+            outMp4Name,
+          ]);
+        }
       }
 
       if (exitCode !== 0) {

@@ -722,75 +722,166 @@ def convert_to_mp4(
     can_copy_audio = audio_codec == "aac" and audio_path.suffix.lower() in (".m4a", ".aac", ".mp4")
     audio_args = ["-c:a", "copy"] if can_copy_audio else ["-c:a", "aac", "-b:a", bitrate]
     still_args = ["-r", fps, "-vsync", "cfr", "-g", "50", "-sc_threshold", "0"]
-    cmd = [
-        ffmpeg,
-        "-nostdin",
-        "-y",
-        "-loop",
-        "1",
-        "-framerate",
-        fps,
-        "-i",
-        str(effective_cover),
-        "-i",
-        str(audio_path),
-        *filter_args,
-        *still_args,
-        "-c:v",
-        "libx264",
-        "-tune",
-        "stillimage",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "24",
-        "-threads",
-        "0",
-        *audio_args,
-        "-movflags",
-        "+faststart",
-        *(["-t", f"{duration:.3f}"] if duration else ["-shortest"]),
-        "-progress",
-        "pipe:1",
-        "-nostats",
-        str(mp4_path),
-    ]
 
-    stderr_chunks: list[str] = []
+    chunk_path: Path | None = None
+    mux_done = False
+    if ass_path is None and (duration is None or duration > 5.0):
+        chunk_candidate = mp4_path.parent / f"{job.id}_chunk.mp4"
+        chunk_filter = build_video_filter_args("original", ass_path=None, christmas_frame=False)
+        chunk_cmd = [
+            ffmpeg,
+            "-nostdin",
+            "-y",
+            "-loop",
+            "1",
+            "-framerate",
+            fps,
+            "-i",
+            str(effective_cover),
+            *chunk_filter,
+            "-frames:v",
+            "50",
+            "-r",
+            fps,
+            "-vsync",
+            "cfr",
+            "-g",
+            "50",
+            "-sc_threshold",
+            "0",
+            "-c:v",
+            "libx264",
+            "-tune",
+            "stillimage",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "24",
+            "-threads",
+            "0",
+            "-an",
+            str(chunk_candidate),
+        ]
+        c_proc = subprocess.run(
+            chunk_cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=60,
+        )
+        if c_proc.returncode == 0 and chunk_candidate.exists() and chunk_candidate.stat().st_size > 0:
+            chunk_path = chunk_candidate
+            job.progress = 70
+            mux_cmd = [
+                ffmpeg,
+                "-nostdin",
+                "-y",
+                "-stream_loop",
+                "-1",
+                "-i",
+                str(chunk_path),
+                "-i",
+                str(audio_path),
+                "-map",
+                "0:v",
+                "-map",
+                "1:a",
+                "-c:v",
+                "copy",
+                *audio_args,
+                "-movflags",
+                "+faststart",
+                *(["-t", f"{duration:.3f}"] if duration else ["-shortest"]),
+                str(mp4_path),
+            ]
+            m_proc = subprocess.run(
+                mux_cmd,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if m_proc.returncode == 0 and mp4_path.exists() and mp4_path.stat().st_size > 0:
+                job.progress = 98
+                mux_done = True
+            else:
+                mp4_path.unlink(missing_ok=True)
 
-    def _drain_stderr(pipe: Any) -> None:
-        if pipe is None:
-            return
-        try:
-            stderr_chunks.append(pipe.read())
-        except Exception:
-            pass
+    stderr_out = ""
+    code = 0 if mux_done else 1
+    if not mux_done:
+        cmd = [
+            ffmpeg,
+            "-nostdin",
+            "-y",
+            "-loop",
+            "1",
+            "-framerate",
+            fps,
+            "-i",
+            str(effective_cover),
+            "-i",
+            str(audio_path),
+            *filter_args,
+            *still_args,
+            "-c:v",
+            "libx264",
+            "-tune",
+            "stillimage",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "24",
+            "-threads",
+            "0",
+            *audio_args,
+            "-movflags",
+            "+faststart",
+            *(["-t", f"{duration:.3f}"] if duration else ["-shortest"]),
+            "-progress",
+            "pipe:1",
+            "-nostats",
+            str(mp4_path),
+        ]
 
-    with subprocess.Popen(
-        cmd,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        bufsize=1,
-    ) as proc:
-        err_thread = threading.Thread(target=_drain_stderr, args=(proc.stderr,), daemon=True)
-        err_thread.start()
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            line = line.strip()
-            if line.startswith("out_time_us=") and duration and duration > 0:
-                try:
-                    us = int(line.split("=", 1)[1])
-                    pct = min(98, max(25, int(25 + (us / (duration * 1_000_000)) * 73)))
-                    job.progress = pct
-                except ValueError:
-                    pass
-        err_thread.join(timeout=5)
-        stderr_out = "".join(stderr_chunks)
-        code = proc.wait()
+        stderr_chunks: list[str] = []
+
+        def _drain_stderr(pipe: Any) -> None:
+            if pipe is None:
+                return
+            try:
+                stderr_chunks.append(pipe.read())
+            except Exception:
+                pass
+
+        with subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        ) as proc:
+            err_thread = threading.Thread(target=_drain_stderr, args=(proc.stderr,), daemon=True)
+            err_thread.start()
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                line = line.strip()
+                if line.startswith("out_time_us=") and duration and duration > 0:
+                    try:
+                        us = int(line.split("=", 1)[1])
+                        pct = min(98, max(25, int(25 + (us / (duration * 1_000_000)) * 73)))
+                        job.progress = pct
+                    except ValueError:
+                        pass
+            err_thread.join(timeout=5)
+            stderr_out = "".join(stderr_chunks)
+            code = proc.wait()
+
+    if chunk_path is not None:
+        chunk_path.unlink(missing_ok=True)
     if precomposited_path is not None:
         precomposited_path.unlink(missing_ok=True)
     if code != 0 or not mp4_path.exists():
