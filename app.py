@@ -698,9 +698,9 @@ def convert_to_mp4(
         raise RuntimeError("Az ffmpeg nincs telepítve a rendszeren.")
 
     if ass_path is None:
-        fps = "1"
+        fps = "10"
     elif subtitle_mode == "line":
-        fps = "4"
+        fps = "10"
     else:
         fps = "12"
 
@@ -721,7 +721,7 @@ def convert_to_mp4(
 
     can_copy_audio = audio_codec == "aac" and audio_path.suffix.lower() in (".m4a", ".aac", ".mp4")
     audio_args = ["-c:a", "copy"] if can_copy_audio else ["-c:a", "aac", "-b:a", bitrate]
-    still_args = ["-r", "1", "-g", "300"] if ass_path is None else ["-g", "150"]
+    still_args = ["-r", fps, "-vsync", "cfr", "-g", "50", "-sc_threshold", "0"]
     cmd = [
         ffmpeg,
         "-nostdin",
@@ -741,7 +741,9 @@ def convert_to_mp4(
         "-tune",
         "stillimage",
         "-preset",
-        "veryfast" if ass_path else "ultrafast",
+        "veryfast",
+        "-crf",
+        "24",
         "-threads",
         "0",
         *audio_args,

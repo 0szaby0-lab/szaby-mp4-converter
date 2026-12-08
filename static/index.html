@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="hu">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -102,14 +103,41 @@
       border-radius: 1px;
     }
 
-    .light-bulb.red { background: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.85); }
-    .light-bulb.gold { background: #facc15; box-shadow: 0 0 12px rgba(250, 204, 21, 0.85); animation-delay: 0.6s; }
-    .light-bulb.green { background: #22c55e; box-shadow: 0 0 12px rgba(34, 197, 94, 0.85); animation-delay: 1.2s; }
-    .light-bulb.ice { background: #7dd3fc; box-shadow: 0 0 12px rgba(125, 211, 252, 0.85); animation-delay: 1.8s; }
+    .light-bulb.red {
+      background: #ef4444;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
+    }
+
+    .light-bulb.gold {
+      background: #facc15;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.85);
+      animation-delay: 0.6s;
+    }
+
+    .light-bulb.green {
+      background: #22c55e;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.85);
+      animation-delay: 1.2s;
+    }
+
+    .light-bulb.ice {
+      background: #7dd3fc;
+      box-shadow: 0 0 12px rgba(125, 211, 252, 0.85);
+      animation-delay: 1.8s;
+    }
 
     @keyframes twinkle {
-      0%, 100% { opacity: 0.95; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.9); }
+
+      0%,
+      100% {
+        opacity: 0.95;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.45;
+        transform: scale(0.9);
+      }
     }
 
     body.no-festive-fx #snowCanvas,
@@ -253,8 +281,15 @@
     }
 
     @keyframes baubleSway {
-      0%, 100% { transform: rotate(-3deg); }
-      50% { transform: rotate(3deg); }
+
+      0%,
+      100% {
+        transform: rotate(-3deg);
+      }
+
+      50% {
+        transform: rotate(3deg);
+      }
     }
 
     .hero-garland {
@@ -367,6 +402,7 @@
       .grid-2 {
         grid-template-columns: 1fr;
       }
+
       .card {
         padding: 18px;
       }
@@ -384,7 +420,8 @@
       color: #cbd5e1;
     }
 
-    .input, select.input {
+    .input,
+    select.input {
       width: 100%;
       padding: 11px 13px;
       border-radius: 12px;
@@ -978,6 +1015,7 @@
     }
   </style>
 </head>
+
 <body>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
   <div class="christmas-lights" id="christmasLights" aria-hidden="true"></div>
@@ -986,60 +1024,64 @@
       <div class="badge-row">
         <div class="badge"><span class="badge-dot"></span> 🎄 Ünnepi Kiadás • MP4 Videó Stúdió</div>
         <div id="modeBadge" class="mode-badge">Mód ellenőrzése...</div>
-        <button type="button" id="fxToggleBtn" class="fx-toggle-btn" title="Hóesés és fényfüzér kapcsoló">❄️ Hóesés: Be</button>
+        <button type="button" id="fxToggleBtn" class="fx-toggle-btn" title="Hóesés és fényfüzér kapcsoló">❄️ Hóesés:
+          Be</button>
       </div>
       <h1>Hangból &amp; Sunóból azonnal MP4</h1>
       <div class="hero-garland" aria-hidden="true">❄ ✦ 🎄 ✦ ❄</div>
       <p class="subtitle" style="color:#d6e4dd;">
-        Tölts fel egy hangfájlt (MP3, M4A, WEBM, WAV) vagy illessz be bármilyen Suno linket. Helyi szerveren natív FFmpeg-gel, Vercelen vagy GitHub Pages-en pedig böngészős FFmpeg.wasm + Proxy segítségével készít kész MP4 videót.
+        Tölts fel egy hangfájlt (MP3, M4A, WEBM, WAV) vagy illessz be bármilyen Suno linket. Helyi szerveren natív
+        FFmpeg-gel, Vercelen vagy GitHub Pages-en pedig böngészős FFmpeg.wasm + Proxy segítségével készít kész MP4
+        videót.
       </p>
     </header>
 
     <section class="card">
       <svg class="card-ornament left" viewBox="0 0 100 84" fill="none" aria-hidden="true">
-        <path d="M8 18 C22 10, 42 8, 68 12" stroke="#14532d" stroke-width="6" stroke-linecap="round"/>
-        <path d="M12 22 C8 38, 10 54, 18 68" stroke="#166534" stroke-width="5" stroke-linecap="round"/>
-        <path d="M26 14 C36 6, 48 6, 56 14 C44 20, 34 20, 26 14Z" fill="#15803d"/>
-        <path d="M10 34 C2 44, 4 56, 14 62 C18 50, 18 40, 10 34Z" fill="#16a34a"/>
-        <circle cx="24" cy="18" r="5" fill="#dc2626"/>
-        <circle cx="31" cy="22" r="4.5" fill="#ef4444"/>
-        <circle cx="22" cy="26" r="4.5" fill="#b91c1c"/>
-        <circle cx="23" cy="16.5" r="1.4" fill="#fecaca"/>
+        <path d="M8 18 C22 10, 42 8, 68 12" stroke="#14532d" stroke-width="6" stroke-linecap="round" />
+        <path d="M12 22 C8 38, 10 54, 18 68" stroke="#166534" stroke-width="5" stroke-linecap="round" />
+        <path d="M26 14 C36 6, 48 6, 56 14 C44 20, 34 20, 26 14Z" fill="#15803d" />
+        <path d="M10 34 C2 44, 4 56, 14 62 C18 50, 18 40, 10 34Z" fill="#16a34a" />
+        <circle cx="24" cy="18" r="5" fill="#dc2626" />
+        <circle cx="31" cy="22" r="4.5" fill="#ef4444" />
+        <circle cx="22" cy="26" r="4.5" fill="#b91c1c" />
+        <circle cx="23" cy="16.5" r="1.4" fill="#fecaca" />
         <g class="bauble-sway">
-          <line x1="56" y1="12" x2="56" y2="30" stroke="#fde047" stroke-width="1.6"/>
-          <rect x="52" y="29" width="8" height="4" rx="1" fill="#fbbf24"/>
-          <circle cx="56" cy="43" r="11" fill="#dc2626" stroke="#fde047" stroke-width="1.5"/>
-          <circle cx="52.5" cy="39" r="3" fill="#fca5a5" opacity="0.65"/>
+          <line x1="56" y1="12" x2="56" y2="30" stroke="#fde047" stroke-width="1.6" />
+          <rect x="52" y="29" width="8" height="4" rx="1" fill="#fbbf24" />
+          <circle cx="56" cy="43" r="11" fill="#dc2626" stroke="#fde047" stroke-width="1.5" />
+          <circle cx="52.5" cy="39" r="3" fill="#fca5a5" opacity="0.65" />
         </g>
         <g>
-          <line x1="78" y1="12" x2="78" y2="23" stroke="#fde047" stroke-width="1.4"/>
-          <circle cx="78" cy="30" r="7" fill="#f59e0b" stroke="#fef08a" stroke-width="1.3"/>
+          <line x1="78" y1="12" x2="78" y2="23" stroke="#fde047" stroke-width="1.4" />
+          <circle cx="78" cy="30" r="7" fill="#f59e0b" stroke="#fef08a" stroke-width="1.3" />
         </g>
       </svg>
       <svg class="card-ornament right" viewBox="0 0 100 84" fill="none" aria-hidden="true">
-        <path d="M8 18 C22 10, 42 8, 68 12" stroke="#14532d" stroke-width="6" stroke-linecap="round"/>
-        <path d="M12 22 C8 38, 10 54, 18 68" stroke="#166534" stroke-width="5" stroke-linecap="round"/>
-        <path d="M26 14 C36 6, 48 6, 56 14 C44 20, 34 20, 26 14Z" fill="#15803d"/>
-        <path d="M10 34 C2 44, 4 56, 14 62 C18 50, 18 40, 10 34Z" fill="#16a34a"/>
-        <circle cx="24" cy="18" r="5" fill="#dc2626"/>
-        <circle cx="31" cy="22" r="4.5" fill="#ef4444"/>
-        <circle cx="22" cy="26" r="4.5" fill="#b91c1c"/>
-        <circle cx="23" cy="16.5" r="1.4" fill="#fecaca"/>
+        <path d="M8 18 C22 10, 42 8, 68 12" stroke="#14532d" stroke-width="6" stroke-linecap="round" />
+        <path d="M12 22 C8 38, 10 54, 18 68" stroke="#166534" stroke-width="5" stroke-linecap="round" />
+        <path d="M26 14 C36 6, 48 6, 56 14 C44 20, 34 20, 26 14Z" fill="#15803d" />
+        <path d="M10 34 C2 44, 4 56, 14 62 C18 50, 18 40, 10 34Z" fill="#16a34a" />
+        <circle cx="24" cy="18" r="5" fill="#dc2626" />
+        <circle cx="31" cy="22" r="4.5" fill="#ef4444" />
+        <circle cx="22" cy="26" r="4.5" fill="#b91c1c" />
+        <circle cx="23" cy="16.5" r="1.4" fill="#fecaca" />
         <g class="bauble-sway">
-          <line x1="56" y1="12" x2="56" y2="30" stroke="#fde047" stroke-width="1.6"/>
-          <rect x="52" y="29" width="8" height="4" rx="1" fill="#fbbf24"/>
-          <circle cx="56" cy="43" r="11" fill="#16a34a" stroke="#fde047" stroke-width="1.5"/>
-          <circle cx="52.5" cy="39" r="3" fill="#86efac" opacity="0.6"/>
+          <line x1="56" y1="12" x2="56" y2="30" stroke="#fde047" stroke-width="1.6" />
+          <rect x="52" y="29" width="8" height="4" rx="1" fill="#fbbf24" />
+          <circle cx="56" cy="43" r="11" fill="#16a34a" stroke="#fde047" stroke-width="1.5" />
+          <circle cx="52.5" cy="39" r="3" fill="#86efac" opacity="0.6" />
         </g>
         <g>
-          <line x1="78" y1="12" x2="78" y2="23" stroke="#fde047" stroke-width="1.4"/>
-          <circle cx="78" cy="30" r="7" fill="#dc2626" stroke="#fde68a" stroke-width="1.3"/>
+          <line x1="78" y1="12" x2="78" y2="23" stroke="#fde047" stroke-width="1.4" />
+          <circle cx="78" cy="30" r="7" fill="#dc2626" stroke="#fde68a" stroke-width="1.3" />
         </g>
       </svg>
       <form id="convertForm">
         <div style="display:flex; flex-direction:column; gap:16px;">
           <div class="dropzone" id="dropzone">
-            <input type="file" id="audioInput" name="audio" accept=".mp3,.m4a,.wav,.ogg,.flac,.aac,.webm,.opus,audio/*" />
+            <input type="file" id="audioInput" name="audio"
+              accept=".mp3,.m4a,.wav,.ogg,.flac,.aac,.webm,.opus,audio/*" />
             <div class="dz-icon">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M9 18V5l12-2v13"></path>
@@ -1058,13 +1100,8 @@
           <div class="field">
             <label for="urlInput">Suno link (dal, megosztás vagy lista)</label>
             <div class="url-row">
-              <input
-                type="url"
-                id="urlInput"
-                name="url"
-                class="input"
-                placeholder="https://suno.com/song/... vagy https://suno.com/s/..."
-              />
+              <input type="url" id="urlInput" name="url" class="input"
+                placeholder="https://suno.com/song/... vagy https://suno.com/s/..." />
               <button type="button" id="inspectBtn" class="btn-secondary">Lekérdezés</button>
             </div>
           </div>
@@ -1124,7 +1161,8 @@
             <label class="toggle-row" for="enableSubtitlesCheck">
               <div class="toggle-copy">
                 <span class="toggle-title">Felirat bekapcsolása a videóban</span>
-                <span class="toggle-desc">A dal szövegét ráégeti az MP4 videóra (Suno szövegből vagy saját szövegből)</span>
+                <span class="toggle-desc">A dal szövegét ráégeti az MP4 videóra (Suno szövegből vagy saját
+                  szövegből)</span>
               </div>
               <input type="checkbox" id="enableSubtitlesCheck" class="switch" />
             </label>
@@ -1133,7 +1171,8 @@
               <label class="toggle-row" for="liveSingingCheck">
                 <div class="toggle-copy">
                   <span class="toggle-title">Élő szövegírás ahogy énekel</span>
-                  <span class="toggle-desc">Külön kapcsoló: kikapcsolva sima soronkénti felirat, bekapcsolva követi az éneklést</span>
+                  <span class="toggle-desc">Külön kapcsoló: kikapcsolva sima soronkénti felirat, bekapcsolva követi az
+                    éneklést</span>
                 </div>
                 <input type="checkbox" id="liveSingingCheck" class="switch" checked />
               </label>
@@ -1158,7 +1197,8 @@
               <div class="field">
                 <label for="subtitleStyleSelect">Felirat vizuális stílusa (karácsonyi &amp; klasszikus)</label>
                 <select id="subtitleStyleSelect" name="subtitle_style" class="input">
-                  <option value="christmas_gold" selected>🎄 Karácsonyi Arany &amp; Bíbor (ünnepi arany ragyogás)</option>
+                  <option value="christmas_gold" selected>🎄 Karácsonyi Arany &amp; Bíbor (ünnepi arany ragyogás)
+                  </option>
                   <option value="christmas_candy">🎅 Mikulás Piros-Fehér (cukorpálca stílus)</option>
                   <option value="christmas_ice">❄️ Téli Jégkristály (jeges kék-ezüst)</option>
                   <option value="christmas_pine">🌲 Fenyőzöld &amp; Arany (kandallófény)</option>
@@ -1172,32 +1212,34 @@
                   <label for="lyricsInput">Dalszöveg / időzített LRC (üresen hagyva Sunóból automatikus)</label>
                   <span id="lyricsStatus" class="lyrics-status"></span>
                 </div>
-                <textarea
-                  id="lyricsInput"
-                  class="input"
-                  placeholder="Suno linknél automatikusan betöltődik (vagy írd / másold be ide a szöveget, LRC vagy SRT formátumban)..."
-                ></textarea>
+                <textarea id="lyricsInput" class="input"
+                  placeholder="Suno linknél automatikusan betöltődik (vagy írd / másold be ide a szöveget, LRC vagy SRT formátumban)..."></textarea>
               </div>
 
               <div class="grid-2" style="align-items:end;">
                 <div class="field">
                   <label for="subtitleOffsetInput">Időzítés eltolása (mp: negatív = előrébb hozza!)</label>
                   <div class="url-row">
-                    <button type="button" id="nudgeEarlierBtn" class="btn-mini" title="Előrébb hozza a szöveget 0.5 mp-cel">-0.5s</button>
-                    <input type="number" id="subtitleOffsetInput" class="input" step="0.2" min="-30" max="30" value="0" />
-                    <button type="button" id="nudgeLaterBtn" class="btn-mini" title="Késlelteti a szöveget 0.5 mp-cel">+0.5s</button>
+                    <button type="button" id="nudgeEarlierBtn" class="btn-mini"
+                      title="Előrébb hozza a szöveget 0.5 mp-cel">-0.5s</button>
+                    <input type="number" id="subtitleOffsetInput" class="input" step="0.2" min="-30" max="30"
+                      value="0" />
+                    <button type="button" id="nudgeLaterBtn" class="btn-mini"
+                      title="Késlelteti a szöveget 0.5 mp-cel">+0.5s</button>
                   </div>
                 </div>
                 <div class="lyrics-actions">
                   <button type="button" id="cleanLyricsBtn" class="btn-mini">Címkék tisztítása</button>
-                  <button type="button" id="startTapSyncBtn" class="btn-mini accent" style="display:none">Élő Tap-Sync indítása</button>
+                  <button type="button" id="startTapSyncBtn" class="btn-mini accent" style="display:none">Élő Tap-Sync
+                    indítása</button>
                 </div>
               </div>
 
               <div id="tapSyncBox" class="tap-sync-box">
                 <audio id="tapSyncAudio" controls></audio>
                 <div class="tap-line-preview">
-                  <div id="tapCurrentLine" class="tap-current">Indítsd el a zenét, és nyomd meg a gombot, amikor ezt a sort kezdi!</div>
+                  <div id="tapCurrentLine" class="tap-current">Indítsd el a zenét, és nyomd meg a gombot, amikor ezt a
+                    sort kezdi!</div>
                   <div id="tapNextLine" class="tap-next"></div>
                   <div id="tapLivePreview" class="tap-next" style="color:#86efac;font-weight:600;margin-top:4px;"></div>
                 </div>
@@ -1219,11 +1261,13 @@
             <label class="toggle-row" for="enableTitleOverlayCheck">
               <div class="toggle-copy">
                 <span class="toggle-title">Zene címének beégetése a videóba</span>
-                <span class="toggle-desc">Külön kapcsoló: a videó tetején/közepén jeleníti meg a címet választott ünnepi vagy automatikus stílussal</span>
+                <span class="toggle-desc">Külön kapcsoló: a videó tetején/közepén jeleníti meg a címet választott ünnepi
+                  vagy automatikus stílussal</span>
               </div>
               <input type="checkbox" id="enableTitleOverlayCheck" class="switch" />
             </label>
-            <div class="field" id="titleStyleBody" style="display:none; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+            <div class="field" id="titleStyleBody"
+              style="display:none; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
               <label for="titleStyleSelect">Cím vizuális stílusa (karácsonyi &amp; automatikus)</label>
               <select id="titleStyleSelect" name="title_style" class="input">
                 <option value="christmas_gold" selected>🎄 Karácsonyi Arany &amp; Bíbor</option>
@@ -1240,7 +1284,8 @@
             <label class="toggle-row" for="enableChristmasFrameCheck">
               <div class="toggle-copy">
                 <span class="toggle-title">🎄 Karácsonyi díszkeret a videóba</span>
-                <span class="toggle-desc">Felső fenyőfüzért világító égőkkel, magyalbogyókat, piros-arany keretet és hópelyheket tesz a videóra</span>
+                <span class="toggle-desc">Felső fenyőfüzért világító égőkkel, magyalbogyókat, piros-arany keretet és
+                  hópelyheket tesz a videóra</span>
               </div>
               <input type="checkbox" id="enableChristmasFrameCheck" class="switch" />
             </label>
@@ -1251,11 +1296,13 @@
             <div style="display:flex; flex-direction:column; gap:12px;">
               <div class="field">
                 <label for="jwtInput">Suno __session token (opcionális)</label>
-                <input type="password" id="jwtInput" name="jwt" class="input" placeholder="Csak saját / privát dalokhoz" autocomplete="off" />
+                <input type="password" id="jwtInput" name="jwt" class="input" placeholder="Csak saját / privát dalokhoz"
+                  autocomplete="off" />
               </div>
               <div class="field">
                 <label for="proxyInput">Külső Vercel Proxy URL (GitHub Pages esetén)</label>
-                <input type="url" id="proxyInput" class="input" placeholder="Üres = helyi / ugyanazon domain (/api/...)" />
+                <input type="url" id="proxyInput" class="input"
+                  placeholder="Üres = helyi / ugyanazon domain (/api/...)" />
               </div>
               <label class="check-row">
                 <input type="checkbox" id="directMp4Check" name="prefer_direct_mp4" value="1" />
@@ -1298,7 +1345,8 @@
       </div>
 
       <p class="note" id="footerNote">
-        Helyi szerver módban az átmeneti fájlok azonnal törlődnek (a kész fájl 5 perccel letöltés után). Böngészős módban a konvertálás teljes egészében a saját eszközödön történik.
+        Helyi szerver módban az átmeneti fájlok azonnal törlődnek (a kész fájl 5 perccel letöltés után). Böngészős
+        módban a konvertálás teljes egészében a saját eszközödön történik.
       </p>
     </section>
   </main>
@@ -1650,7 +1698,7 @@
         tapSyncAudio.src = tapAudioUrl;
         tapSyncBox.classList.add("visible");
         updateTapPreview();
-        tapSyncAudio.play().catch(() => {});
+        tapSyncAudio.play().catch(() => { });
       } catch (err) {
         showError(err.message || "Nem sikerült betölteni a zenét a szinkronizálóhoz.");
       } finally {
@@ -1772,15 +1820,15 @@
           body: JSON.stringify({ song_id: song.song_id, jwt: jwtInput.value.trim() }),
         });
         const data = await parseJsonSafe(res);
-          if (res.ok) {
-            song.lrc = data.lrc || "";
-            song.lyrics = data.lyrics || "";
-            song.has_synced_lyrics = !!data.has_synced_lyrics;
-            applySongLyrics(song);
-          } else {
-            lyricsInput.value = "";
-            lyricsStatus.textContent = "";
-          }
+        if (res.ok) {
+          song.lrc = data.lrc || "";
+          song.lyrics = data.lyrics || "";
+          song.has_synced_lyrics = !!data.has_synced_lyrics;
+          applySongLyrics(song);
+        } else {
+          lyricsInput.value = "";
+          lyricsStatus.textContent = "";
+        }
       } catch {
         lyricsStatus.textContent = "";
       }
@@ -1888,7 +1936,7 @@
       }
     }
 
-    inspectBtn.addEventListener("click", () => inspectSunoUrl(false).catch(() => {}));
+    inspectBtn.addEventListener("click", () => inspectSunoUrl(false).catch(() => { }));
     urlInput.addEventListener("input", () => {
       if (!urlInput.value.trim()) {
         selectedSongId = "";
@@ -1900,7 +1948,7 @@
       setTimeout(() => {
         const v = urlInput.value.trim();
         if (v.includes("suno.com") || v.includes("suno.ai")) {
-          inspectSunoUrl(false).catch(() => {});
+          inspectSunoUrl(false).catch(() => { });
         }
       }, 60);
     });
@@ -2246,13 +2294,13 @@
         }
         if (mp3Exit !== 0) {
           for (const fName of mp3Cleanup) {
-            try { await ffmpeg.deleteFile(fName); } catch {}
+            try { await ffmpeg.deleteFile(fName); } catch { }
           }
           throw new Error(`MP3 konvertálási hiba (kód: ${mp3Exit})`);
         }
         const mp3Data = await ffmpeg.readFile(outMp3Name);
         for (const fName of mp3Cleanup) {
-          try { await ffmpeg.deleteFile(fName); } catch {}
+          try { await ffmpeg.deleteFile(fName); } catch { }
         }
         setProgress(100, "Kész! MP3 elkészítve.");
         showResultBlob(new Blob([mp3Data], { type: "audio/mpeg" }), `${titleBase}.mp3`, "mp3");
@@ -2803,11 +2851,15 @@
           "-safe", "0",
           "-i", "slides.txt",
           "-i", inAudioName,
+          "-vf", "fps=10,setsar=1,format=yuv420p",
+          "-r", "10",
+          "-vsync", "cfr",
           "-c:v", "libx264",
+          "-tune", "stillimage",
           "-preset", "ultrafast",
-          "-g", "150",
-          "-pix_fmt", "yuv420p",
-          "-vsync", "vfr",
+          "-crf", "26",
+          "-g", "50",
+          "-sc_threshold", "0",
           "-c:a", "aac",
           "-b:a", bitrate,
           "-shortest",
@@ -2824,15 +2876,18 @@
         createdWasmFiles.push(prepName);
         exitCode = await ffmpeg.exec([
           "-loop", "1",
-          "-framerate", "1",
+          "-framerate", "10",
           "-i", prepName,
           "-i", inAudioName,
           "-vf", "setsar=1,format=yuv420p",
-          "-r", "1",
+          "-r", "10",
+          "-vsync", "cfr",
           "-c:v", "libx264",
           "-tune", "stillimage",
           "-preset", "ultrafast",
-          "-g", "300",
+          "-crf", "26",
+          "-g", "50",
+          "-sc_threshold", "0",
           "-c:a", "aac",
           "-b:a", bitrate,
           "-shortest",
@@ -2847,7 +2902,7 @@
 
       const outData = await ffmpeg.readFile(outMp4Name);
       for (const fName of createdWasmFiles) {
-        try { await ffmpeg.deleteFile(fName); } catch {}
+        try { await ffmpeg.deleteFile(fName); } catch { }
       }
 
       setProgress(100, "Kész! Böngészőben elkészítve.");
@@ -3065,4 +3120,5 @@
     syncFxState();
   </script>
 </body>
+
 </html>
