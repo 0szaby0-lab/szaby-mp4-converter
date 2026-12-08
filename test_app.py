@@ -404,6 +404,10 @@ class BottleRoutesTests(unittest.TestCase):
         self.assertTrue(status.startswith("200"))
         self.assertIn(b"classes.js", vendor_bytes)
 
+        status, _, mux_bytes = self._wsgi_call("GET", "/vendor/mp4-muxer.mjs")
+        self.assertTrue(status.startswith("200"))
+        self.assertIn(b"ArrayBufferTarget", mux_bytes)
+
         status, headers, cap_bytes = self._wsgi_call("GET", "/api/capabilities")
         self.assertTrue(status.startswith("200"))
         self.assertEqual(headers.get("access-control-allow-origin"), "*")
